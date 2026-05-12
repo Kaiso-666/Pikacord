@@ -40,6 +40,8 @@ export function patchTabsUI(unpatches: (() => void | boolean)[]) {
         .flatMap(sect => sect.map(row => ({
             [row.key]: {
                 type: "pressable",
+                // title was renamed to useTitle, both are here for compatibility (thanks kmiioo) https://codeberg.org/raincord/rain/pulls/52
+                useTitle: row.title,
                 title: row.title,
                 icon: row.icon,
                 IconComponent: () => <TableRow.Icon source={row.icon} />,
@@ -62,6 +64,7 @@ export function patchTabsUI(unpatches: (() => void | boolean)[]) {
             ...rendererConfigValue,
             VendettaCustomPage: {
                 type: "route",
+                useTitle: () => "Pikacord",
                 title: () => "Pikacord",
                 screen: {
                     route: "VendettaCustomPage",
@@ -70,6 +73,7 @@ export function patchTabsUI(unpatches: (() => void | boolean)[]) {
             },
             BUNNY_CUSTOM_PAGE: {
                 type: "route",
+                useTitle: () => "Pikacord",
                 title: () => "Pikacord",
                 screen: {
                     route: "BUNNY_CUSTOM_PAGE",
