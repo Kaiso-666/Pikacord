@@ -11,6 +11,7 @@ import { patchCommands } from "@lib/api/commands";
 import { patchLogHook } from "@lib/api/debug";
 import { injectFluxInterceptor } from "@lib/api/flux";
 import { patchJsx } from "@lib/api/react/jsx";
+import { patchToasts } from "@lib/ui/toasts";
 import { logger } from "@lib/utils/logger";
 import { patchSettings } from "@ui/settings";
 
@@ -30,6 +31,7 @@ export default async () => {
         initSettings(),
         initFixes(),
         patchErrorBoundary(),
+        patchToasts(),
         updatePlugins()
     ]).then(
         // Push them all to unloader
