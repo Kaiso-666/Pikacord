@@ -132,3 +132,16 @@ text eval fails, move the eval to **B** (dex patch hooking `JSBundleLoader`/`Cat
 4. Play Integrity / login behavior of a re-signed second app (`app.pikacord`).
 5. Tracker availability at install time; whether to cache the manifest URL list (tracker + proxy mirrors).
 6. Signing/alignment: apksig v2/v3 + 16 KB page alignment for uncompressed `.so` on Android 15+.
+
+## 8. Resolved (v3, 2026-12-26) — hook implemented & CI-verified
+
+- The loader hook is a 4-instruction DEX patch of the `ReactInstance` static accessor
+  `(ReactInstance, AssetManager, String)V` (358.15: `a` in `classes3.dex`) that first calls
+  `loadJSBundleFromAssets(assetManager, "assets://pikacord.hbc")` and then forwards the original
+  call. See `docs/loader-hook-research.md` for the DEX evidence (`dexdump -d` output included).
+- `assets/pikacord.hbc` (Hermes bytecode v98, compiled in Pikacord CI with
+  `hermes-compiler@250829098.0.19`) is added to the base APK by `:apkio` `DiscordPatchStep`
+  (`hbcAsset` parameter); `LoaderPatch` applies the DEX patch. No LoaderApplication wrapper is
+  needed: `android:name` stays `com.discord.MainApplication`.
+- Manager app pipeline (download -> verify -> patch -> align -> sign -> PackageInstaller session)
+  is wired in `PikacordManager/app`; CI builds the debug APK. Device verification is the next step.
