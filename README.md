@@ -35,6 +35,8 @@ Builds run on GitHub Actions — nothing needs to be compiled locally.
 - Every push to `main` builds the bundle (minified and unminified) and force-pushes it to the `builds` branch, which is what the URL above serves.
 - Pull requests build and upload an artifact (`build-<branch>-<sha>`) without publishing.
 - You can also trigger a build by hand from the Actions tab (`workflow_dispatch`).
+- The Hermes bytecode compiler `hermes-compiler@250829098.0.19` is used to compile `dist/pikacord.js` → `dist/pikacord.hbc` (target bytecode version 98 for Discord 358.15). The HBC file is published to the `builds` branch alongside `pikacord.js`.
+- The manifest is generated at `dist/pikacord-manifest.json` and published to `builds/pikacord-manifest.json`.
 
 If you prefer to build locally: `pnpm i && pnpm build`, output lands in `dist/pikacord.js` (and `dist/pikacord.min.js` with `--build-minify`). `pnpm serve` serves it on port 4040 for on-device testing.
 

@@ -38,10 +38,16 @@ jobs:
                   cache: pnpm
 
             - name: Install dependencies
-              run: pnpm i --frozen-lockfile
+              run: pnpm i --no-frozen-lockfile
 
             - name: Build
               run: pnpm build --release-branch=${{ env.BRANCH }} --build-minify
+
+            - name: Compile Hermes bytecode
+              run: node scripts/hermes.mjs
+
+            - name: Build manifest
+              run: node scripts/manifest.mjs
 
             - name: Upload artifact
               uses: actions/upload-artifact@v7

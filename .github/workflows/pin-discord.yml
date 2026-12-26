@@ -1,0 +1,92 @@
+name: Pin Discord
+
+# Downloads the pinned Discord split APKs from the tracker, records size + sha256 per part and
+# the Hermes bytecode version of the base bundle, then commits discord/pinned.json to main.
+# build.yml reads that file to write pikacord-manifest.json into the builds branch.
+
+on:
+    workflow_dispatch:
+        inputs:
+            version_code:
+                description: "Discord version code (e.g. 358015)"
+                required: true
+                default: "358015"
+            version:
+                description: "Discord version string (e.g. 358.15)"
+                required: true
+                default: "358.15"
+            tracker:
+                description: "Tracker base URL"
+                required: true
+                default: "https://tracker.vendetta.rocks"
+
+permissions:
+    contents: write
+
+jobs:
+    pin:
+        runs-on: ubuntu-latest
+        timeout-minutes: 20
+        steps:
+            - uses: actions/checkout@v7
+
+            - name: Download splits and write discord/pinned.json
+              env:
+                  VER: ${{ inputs.version_code }}
+                  VERSION: ${{ inputs.version }}
+                  TRACKER: ${{ inputs.tracker }}
+              run: |
+                  set -euo pipefail
+                  mkdir -p discord /tmp/pin
+                  python3 - <<'PY'
+                  import hashlib, json, os, subprocess
+                  ver = os.environ["VER"]; version = os.environ["VERSION"]; tracker = os.environ["TRACKER"].rstrip("/")
+                  parts = ["base", "config.en", "config.xxhdpi", "config.arm64_v8a", "config.armeabi_v7a", "config.x86", "config.x86_64"]
+                  meta = {}
+                  base_path = None
+                  for p in parts:
+                      dest = f"/tmp/pin/{p}.apk"
+                      url = f"{tracker}/tracker/download/{ver}/{p}"
+                      subprocess.run(["curl", "-fsSL", "--retry", "3", "-A", "Pikacord/pin-discord", "-o", dest, url], check=True)
+                      h = hashlib.sha256()
+                      with open(dest, "rb") as f:
+                          for chunk in iter(lambda: f.read(1 << 20), b""):
+                              h.update(chunk)
+                      meta[p] = {"size": os.path.getsize(dest), "sha256": h.hexdigest()}
+                      print(f"{p}: {meta[p]['size']} bytes sha256={meta[p]['sha256']}")
+                      if p == "base":
+                          base_path = dest
+                  head = subprocess.run(["unzip", "-p", base_path, "assets/index.android.bundle"], capture_output=True, check=True).stdout[:12]
+                  magic = head[:8].hex()
+                  assert magic == "c61fbc03c103191f", f"unexpected HBC magic {magic}"
+                  bcver = int.from_bytes(head[8:12], "little")
+                  print(f"hermes bytecode version: {bcver}")
+                  pinned = {
+                      "version": version,
+                      "versionCode": int(ver),
+                      "tracker": tracker,
+                      "path": f"tracker/download/{ver}",
+                      "hermesBytecodeVersion": bcver,
+                      "parts": meta,
+                  }
+                  with open("discord/pinned.json", "w") as f:
+                      json.dump(pinned, f, indent=2)
+                      f.write("\n")
+                  PY
+
+            - name: Commit discord/pinned.json
+              run: |
+                  set -euo pipefail
+                  if git ls-files --error-unmatch discord/pinned.json >/dev/null 2>&1 && git diff --quiet -- discord/pinned.json; then
+                    echo "discord/pinned.json unchanged"
+                    exit 0
+                  fi
+                  git config user.name "GitHub Actions"
+                  git config user.email "actions@github.com"
+                  git add discord/pinned.json
+                  if git diff --cached --quiet; then
+                    echo "nothing to commit"
+                    exit 0
+                  fi
+                  git commit -m "chore: pin Discord ${{ inputs.version }} (${{ inputs.version_code }}) split hashes"
+                  git push origin HEAD:main
