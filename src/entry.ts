@@ -20,6 +20,18 @@ function log(...args: any[]) {
     bootLog(...args);
 }
 
+// Capture JS errors raised after startup (e.g. while Discord renders its root
+// component) so they end up in pikacord.log instead of only logcat.
+if (typeof console !== "undefined" && typeof console.error === "function") {
+    const nativeConsoleError = console.error.bind(console);
+    console.error = (...args: any[]) => {
+        try {
+            bootLog("Pikacord: console.error:", ...args);
+        } catch { /* ignore */ }
+        return nativeConsoleError(...args);
+    };
+}
+
 function showReport() {
     if (!reportMessages.length) return;
 
@@ -123,13 +135,68 @@ if (typeof window.__r === "undefined") {
 
             if (resume) {
                 resume(queue);
-            } else {
-                object[method](...args);
+                continue;
+            }
+
+            const callLog = `Pikacord: resuming ${method}(${String(args[0])})`;
+            log(callLog + " initialProps=" + (() => {
+                try { return JSON.stringify(args[1]); } catch { return "?"; }
+            })() + ` displayMode=${args[2]}`);
+            const startedAt = Date.now();
+            try {
+                const ret = object[method](...args);
+                log(`Pikacord: ${method} returned after ${Date.now() - startedAt}ms`);
+                if (ret && typeof ret.then === "function") {
+                    ret.then(
+                        () => log(`Pikacord: ${method} resolved after ${Date.now() - startedAt}ms`),
+                        (e: any) => log(`Pikacord: ${method} rejected:`, formatFailure(e))
+                    );
+                }
+            } catch (e) {
+                log(`Pikacord: ${method} threw:`, formatFailure(e));
+                throw e;
             }
         }
 
         deferredCalls.length = 0;
         return count;
+    };
+
+    // Post-start heartbeat + global error handler: tells a stuck JS thread
+    // apart from a JS exception or native crash.
+    const installPostStartProbes = () => {
+        try {
+            const errorUtils = (globalThis as any).ErrorUtils;
+            if (errorUtils?.setGlobalHandler && typeof errorUtils.getGlobalHandler === "function") {
+                const previousHandler = errorUtils.getGlobalHandler();
+                errorUtils.setGlobalHandler((error: any, isFatal?: boolean) => {
+                    try {
+                        log(`Pikacord: uncaught JS error (fatal=${!!isFatal}):`, formatFailure(error));
+                    } catch { /* ignore */ }
+                    if (typeof previousHandler === "function") previousHandler(error, isFatal);
+                });
+                log("Pikacord: global error handler installed");
+            }
+        } catch (e) {
+            log("Pikacord: installing error handler failed:", formatFailure(e));
+        }
+
+        try {
+            const registry = window.RN$AppRegistry;
+            log(
+                "Pikacord: registry after host entry",
+                `keys=${registry && typeof registry.getAppKeys === "function" ? JSON.stringify(registry.getAppKeys()) : "n/a"}`,
+                `surfaceRegistry=${!!window.RN$SurfaceRegistry}`
+            );
+        } catch (e) {
+            log("Pikacord: reading registry failed:", formatFailure(e));
+        }
+
+        for (const delay of [1000, 3000, 6000]) {
+            try {
+                setTimeout(() => log(`Pikacord: heartbeat +${delay}ms (js thread alive)`), delay);
+            } catch { /* ignore */ }
+        }
     };
 
     const onceIndexRequired = (originalRequire: Metro.RequireFn) => {
@@ -234,6 +301,8 @@ if (typeof window.__r === "undefined") {
                 log("Pikacord: host entry module failed:", detail);
                 reportMessages.push(`Failed to run Discord's entry module:\n${detail}`);
             }
+
+            installPostStartProbes();
 
             try {
                 const replayed = resumeDeferred();

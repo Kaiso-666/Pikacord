@@ -18,6 +18,8 @@ const lines: string[] = [];
 let fileModule: any;
 let fileModuleResolved = false;
 let writeChain: Promise<unknown> = Promise.resolve();
+let flushing = false;
+let dirty = false;
 
 function getFileModule(): any {
     if (fileModuleResolved) return fileModule;
@@ -58,14 +60,30 @@ function stamp(): string {
     return now.toTimeString().slice(0, 8) + "." + String(now.getMilliseconds()).padStart(3, "0");
 }
 
-function writeFile() {
+function flushOnce(): Promise<unknown> {
+    dirty = false;
     const mod = getFileModule();
-    if (!mod || typeof mod.writeFile !== "function") return;
+    if (!mod || typeof mod.writeFile !== "function") return Promise.resolve();
 
-    const data = lines.join("\n") + "\n";
-    writeChain = writeChain
-        .then(() => mod.writeFile("documents", LOG_RELATIVE_PATH, data, "utf8"))
+    // Snapshots the buffer at flush time, so bursts of lines become one write.
+    return Promise.resolve()
+        .then(() => mod.writeFile("documents", LOG_RELATIVE_PATH, lines.join("\n") + "\n", "utf8"))
         .catch(() => { /* file logging is best-effort */ });
+}
+
+function writeFile() {
+    dirty = true;
+    if (flushing) return;
+    flushing = true;
+
+    const drain = (): Promise<unknown> => (dirty ? flushOnce().then(drain) : Promise.resolve());
+    writeChain = writeChain
+        .then(drain)
+        .catch(() => { /* file logging is best-effort */ })
+        .then(() => {
+            flushing = false;
+            if (dirty) writeFile();
+        });
 }
 
 export function bootLog(...args: any[]) {
