@@ -96,3 +96,10 @@ NEXT: collect 3 NVIDIA subagent outputs (manager scaffold, loader design, bundle
 - Builds branch artifacts: pikacord.hbc bytecode v98, manifest sha matches (generatedAt 06:52:48Z). raw.githubusercontent.com CDN can serve stale builds for a few minutes — fetch via GitHub contents API to verify fresh builds.
 - Manager v0.1.1 already fetches the builds-branch manifest on every install, so no manager release needed for this fix; user re-runs Install and tests launch.
 - Device test still pending (user).
+
+## 2026-12-26 — second device test: stuck on splash (diagnostics + resilience)
+- User report after crash fix: stuck on Discord logo ("opening") — no crash. No device logs available yet, so could not reproduce locally.
+- Possible causes narrowed by source reading (RN 0.80 sparse clone): (1) Pikacord init throwing/rejecting silently before module 0 (alert() only exists after InitializeCore, so old catch was invisible), (2) originalRequire(0) throwing → resumeDeferred skipped (unhandled rejection), (3) init waiting on network (updatePlugins → safeFetch 10s timeouts) before replaying native runApplication, (4) Metro __c returning undefined → __d getter calling clear() on every module definition, wiping the registry (module 0 then missing).
+- Changed src/entry.ts (build b335e24, run 51914853847): console.log milestones with "Pikacord:" prefix; reportMessages shown via alert() once available (250ms retry up to 20x); try/catch around unpatch, originalRequire(0), resumeDeferred and AppRegistry replay; 20s init watchdog starts host anyway; __d getter captures __c() once; init catch no longer drops its message.
+- VM harness on CI bundle (fresh_pikacord.js) 7 scenarios: sync/lazy/preinstalled registry replay args exact; old-arch bridge defer; init-hang watchdog starts host + rewards; module 0 throw still replays droppable and reports; __c undefined → clear called once. Sandbox init fails expectedly (no host modules) and now surfaces via alert.
+- Next: user reinstalls + launches; if still stuck, alert text or logcat (`adb logcat -s ReactNativeJS` filter "Pikacord:") pinpoints the stage.
