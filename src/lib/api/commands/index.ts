@@ -27,12 +27,20 @@ export function sendCommandResult(channelId: string, result: any) {
 /**
  * @internal
  */
+let builtInLogs = 0;
+
 export function patchCommands() {
     const unpatch = after("getBuiltInCommands", commandsModule, ([type], res: ApplicationCommand[]) => {
-        return [...res, ...commands.filter(c =>
+        const added = commands.filter(c =>
             (type instanceof Array ? type.includes(c.type) : type === c.type)
-            && c.__bunny?.shouldHide?.() !== false)
-        ];
+            && c.__bunny?.shouldHide?.() !== false);
+        if (builtInLogs < 5) {
+            builtInLogs++;
+            try {
+                bootLog(`Pikacord: getBuiltInCommands type=${JSON.stringify(type)} res=${res?.length} adding=${added.length} (${added.map(c => c.name + ":" + c.id).join(",")})`);
+            } catch { }
+        }
+        return [...res, ...added];
     });
 
     // Register core commands
@@ -62,7 +70,12 @@ export function registerCommand(command: BunnyApplicationCommand): () => void {
     const lastCommand = builtInCommands[builtInCommands.length - 1];
 
     // Override the new command's id to the last command id - 1
-    command.id = (parseInt(lastCommand.id!, 10) - 1).toString();
+    const lastId = lastCommand?.id;
+    const parsedLast = parseInt(lastId as any, 10);
+    command.id = (Number.isFinite(parsedLast) ? parsedLast - 1 : -1).toString();
+    try {
+        bootLog(`Pikacord: registered command '${command.name}' id=${command.id} (lastBuiltInId=${lastId}, builtInCount=${builtInCommands.length})`);
+    } catch { }
 
     // Fill optional args
     command.__bunny = {
@@ -84,6 +97,9 @@ export function registerCommand(command: BunnyApplicationCommand): () => void {
 
     instead("execute", command, (args, orig) => {
         let result: any;
+        try {
+            bootLog(`Pikacord: command '${command.name}' execute invoked, args=${args?.length}`);
+        } catch { }
         try {
             result = orig.apply(command, args);
         } catch (err) {
