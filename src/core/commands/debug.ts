@@ -1,6 +1,7 @@
 import { Strings } from "@core/i18n";
 import { ApplicationCommand, ApplicationCommandOptionType } from "@lib/api/commands/types";
 import { getDebugInfo } from "@lib/api/debug";
+import { makeNonce } from "@lib/utils/nonce";
 import { messageUtil } from "@metro/common";
 
 export default () => <ApplicationCommand>{
@@ -28,7 +29,7 @@ export default () => <ApplicationCommand>{
         if (ephemeral?.value) {
             messageUtil.sendBotMessage(ctx.channel.id, content);
         } else {
-            messageUtil.sendMessage(ctx.channel.id, { content }, void 0, { nonce: `${Date.now()}` });
+            messageUtil.sendMessage(ctx.channel.id, { content }, void 0, { nonce: makeNonce() });
         }
     }
 };

@@ -1,6 +1,7 @@
 import { ApplicationCommand, ApplicationCommandInputType, ApplicationCommandType, BunnyApplicationCommand } from "@lib/api/commands/types";
 import { after, instead } from "@lib/api/patcher";
 import { bootLog } from "@lib/utils/bootLog";
+import { makeNonce } from "@lib/utils/nonce";
 import { logger } from "@lib/utils/logger";
 import { commands as commandsModule, messageUtil } from "@metro/common";
 
@@ -20,7 +21,7 @@ function describeError(e: any): string {
  * @internal
  */
 export function sendCommandResult(channelId: string, result: any) {
-    (messageUtil as any).sendMessage(channelId, result, void 0, { nonce: `${Date.now()}` });
+    (messageUtil as any).sendMessage(channelId, result, void 0, { nonce: makeNonce() });
 }
 
 /**

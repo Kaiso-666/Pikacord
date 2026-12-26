@@ -6,6 +6,7 @@ import { ModuleFlags, ModulesMapInternal } from "./enums";
 const { before, instead } = require("spitroast");
 
 import { bootLog } from "@lib/utils/bootLog";
+import { makeNonce } from "@lib/utils/nonce";
 
 export const metroModules: Metro.ModuleList = window.modules;
 // Since modules registry is now a Map, the id is now strictly a number
@@ -48,16 +49,19 @@ function patchMessageSender(target: any, moduleId?: number) {
 
     const patched = function (this: any, ...args: any[]) {
         const extra = args[3];
+        let injected = false;
         if (args.length < 4 || extra == null || typeof extra !== "object" || extra.nonce == null) {
             const existing = typeof extra === "object" && extra ? { ...extra } : {};
             args[3] = {
                 ...existing,
-                nonce: `${Date.now()}${Math.floor(Math.random() * 1e6)}`,
+                nonce: makeNonce(),
             };
+            injected = true;
             // Plugin sends are rare; throttle so a nonce-less Discord path can't flood the log.
             if (++nonceInjectLogs <= 10 || nonceInjectLogs % 100 === 0) {
                 try {
-                    bootLog(`Pikacord: nonce injected into sendMessage id=${moduleId ?? "unknown"}, argsLength=${args.length}, nonce=${args[3].nonce}`);
+                    const content = typeof args[1]?.content === "string" ? args[1].content.slice(0, 40) : "";
+                    bootLog(`Pikacord: nonce injected into sendMessage id=${moduleId ?? "unknown"}, channel=${args[0]}, argsLength=${args.length}, nonce=${args[3].nonce}, content="${content}"`);
                 } catch { }
             }
         }
@@ -69,6 +73,13 @@ function patchMessageSender(target: any, moduleId?: number) {
                         bootLog(`Pikacord: sendMessage rejected id=${moduleId ?? "unknown"}:`, err?.message ?? String(err));
                     } catch { }
                 });
+                if (injected && typeof result.then === "function") {
+                    result.then((v: any) => {
+                        try {
+                            bootLog(`Pikacord: sendMessage resolved id=${moduleId ?? "unknown"}, value=${v == null ? String(v) : typeof v === "object" ? JSON.stringify(v).slice(0, 200) : String(v)}`);
+                        } catch { }
+                    }, () => { });
+                }
             }
             return result;
         } catch (err) {
