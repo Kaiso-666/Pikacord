@@ -75,6 +75,51 @@ function formatArgAny(arg: any): string {
 
 installFabricTap();
 
+// React's concurrent scheduler runs render work from microtask/timer callbacks.
+// Wrapping them shows if that work ever runs and catches exceptions that would
+// otherwise die inside the native task executor without reaching console.error.
+const timerStats: Record<string, number> = {};
+const timerErrors: Record<string, number> = {};
+let timerTapInstalled = false;
+
+function installTimerTap() {
+    if (timerTapInstalled) return;
+    timerTapInstalled = true;
+    const g: any = globalThis;
+
+    for (const name of ["queueMicrotask", "setTimeout", "setInterval", "setImmediate"] as const) {
+        try {
+            const current = g[name];
+            if (typeof current !== "function" || (current as any).__pikacordTimerWrap) continue;
+
+            const wrapped = function (this: any, callback: any, ...rest: any[]) {
+                if (typeof callback !== "function") return current.call(g, callback, ...rest);
+
+                const wrappedCallback = function (this: any, ...args: any[]) {
+                    timerStats[name] = (timerStats[name] ?? 0) + 1;
+                    try {
+                        return callback.apply(this, args);
+                    } catch (e) {
+                        timerErrors[name] = (timerErrors[name] ?? 0) + 1;
+                        if (timerErrors[name] <= 20) log(`Pikacord: ${name} callback threw:`, formatFailure(e));
+                        throw e;
+                    }
+                };
+
+                return current.call(g, wrappedCallback, ...rest);
+            };
+            (wrapped as any).__pikacordTimerWrap = true;
+            g[name] = wrapped;
+        } catch (e) {
+            log(`Pikacord: timer tap ${name} failed:`, formatFailure(e));
+        }
+    }
+
+    log("Pikacord: timer tap installed");
+}
+
+installTimerTap();
+
 // Capture JS errors raised after startup (e.g. while Discord renders its root
 // component) so they end up in pikacord.log instead of only logcat.
 if (typeof console !== "undefined" && typeof console.error === "function") {
@@ -262,6 +307,13 @@ if (typeof window.__r === "undefined") {
         // Environment probes: React's scheduler relies on the bridgeless
         // microtask/immediate globals and on TurboModules resolving.
         installFabricTap();
+        // InitializeCore's polyfills may have replaced the timer globals after
+        // the bundle-time wrap; wrap whatever is current now.
+        if ((globalThis as any).queueMicrotask?.__pikacordTimerWrap !== true
+            || (globalThis as any).setTimeout?.__pikacordTimerWrap !== true) {
+            timerTapInstalled = false;
+            installTimerTap();
+        }
         try {
             const g: any = globalThis;
             const hasTurbo = (name: string) => {
@@ -333,7 +385,7 @@ if (typeof window.__r === "undefined") {
 
         for (const delay of [1000, 3000, 6000]) {
             try {
-                setTimeout(() => log(`Pikacord: heartbeat +${delay}ms (js thread alive) fabric=${JSON.stringify(fabricStats)}`), delay);
+                setTimeout(() => log(`Pikacord: heartbeat +${delay}ms (js thread alive) fabric=${JSON.stringify(fabricStats)} timers=${JSON.stringify(timerStats)} timerErrors=${JSON.stringify(timerErrors)}`), delay);
             } catch { /* ignore */ }
         }
     };
