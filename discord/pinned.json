@@ -1,0 +1,37 @@
+{
+  "version": "358.15",
+  "versionCode": 358015,
+  "tracker": "https://tracker.vendetta.rocks",
+  "path": "tracker/download/358015",
+  "hermesBytecodeVersion": 98,
+  "parts": {
+    "base": {
+      "size": 71743477,
+      "sha256": "b2781a5b76f859be190d09d321a03b299afd83bb25ad051274fd01ff45a76348"
+    },
+    "config.en": {
+      "size": 45465,
+      "sha256": "4f842c47e293bcb22fe336c5a6591a334a0dfbcdc1a8083ffcd7624b9a3f6323"
+    },
+    "config.xxhdpi": {
+      "size": 6551226,
+      "sha256": "c2a9c06091a48812ff2d1402b977da9513fdd15eb319372abc6d054595e8712a"
+    },
+    "config.arm64_v8a": {
+      "size": 157056921,
+      "sha256": "cc92740f3e2d895f6d296e88b302ebf7d3076a7328e2c1e1e6e846551f496360"
+    },
+    "config.armeabi_v7a": {
+      "size": 116379637,
+      "sha256": "6cc6e016b7cb0c6a29eafe2875228e7f39d8d8e9e03bcec74c95e16b615bf48b"
+    },
+    "config.x86": {
+      "size": 61361579,
+      "sha256": "593ad1adee4aaecb1e1a69ba0a910f54c029341a542dbf918e180e663f882417"
+    },
+    "config.x86_64": {
+      "size": 190848783,
+      "sha256": "a59cba719d39994e25f2bdefee2cdcee90a4effedd87ea7fce2c278a314640e0"
+    }
+  }
+}
