@@ -1,9 +1,12 @@
 import type { Metro } from "@metro/types";
+import { bootLog } from "@lib/utils/bootLog";
 import { version } from "bunny-build-info";
 const { instead } = require("spitroast");
 
 // @ts-ignore - window is defined later in the bundle, so we assign it early
 globalThis.window = globalThis;
+
+bootLog("Pikacord: bundle starting", `version=${version}`);
 
 const reportMessages: string[] = [];
 
@@ -13,10 +16,8 @@ function formatFailure(e: any): string {
 }
 
 function log(...args: any[]) {
-    // Logging must never break startup, which happens before the host app is ready.
-    try {
-        if (typeof console !== "undefined" && console.log) console.log(...args);
-    } catch { /* ignore */ }
+    // Mirrors to console (logcat) and to Android/media/app.pikacord/pikacord.log.
+    bootLog(...args);
 }
 
 function showReport() {

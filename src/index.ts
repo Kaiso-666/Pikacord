@@ -12,6 +12,7 @@ import { patchLogHook } from "@lib/api/debug";
 import { injectFluxInterceptor } from "@lib/api/flux";
 import { patchJsx } from "@lib/api/react/jsx";
 import { patchToasts } from "@lib/ui/toasts";
+import { bootLog } from "@lib/utils/bootLog";
 import { logger } from "@lib/utils/logger";
 import { patchSettings } from "@ui/settings";
 
@@ -35,17 +36,17 @@ const initSteps: Array<[string, () => unknown]> = [
 
 export default async () => {
     const initStart = Date.now();
-    console.log("Pikacord: core init starting");
+    bootLog("Pikacord: core init starting");
 
     // Load everything in parallel
     await Promise.all(initSteps.map(async ([name, fn]) => {
         const stepStart = Date.now();
         try {
             const result = await fn();
-            console.log(`Pikacord: init "${name}" done in ${Date.now() - stepStart}ms`);
+            bootLog(`Pikacord: init "${name}" done in ${Date.now() - stepStart}ms`);
             return result;
         } catch (e) {
-            console.log(`Pikacord: init "${name}" FAILED after ${Date.now() - stepStart}ms:`, e instanceof Error ? e.stack : e);
+            bootLog(`Pikacord: init "${name}" FAILED after ${Date.now() - stepStart}ms:`, e instanceof Error ? e.stack : e);
             throw e;
         }
     })).then(
@@ -53,7 +54,7 @@ export default async () => {
         u => u.forEach(f => f && lib.unload.push(f))
     );
 
-    console.log(`Pikacord: core init done in ${Date.now() - initStart}ms`);
+    bootLog(`Pikacord: core init done in ${Date.now() - initStart}ms`);
 
     // Assign window object
     window.bunny = lib;
