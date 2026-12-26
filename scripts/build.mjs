@@ -27,7 +27,7 @@ let context = null;
 
 /** @type {import("esbuild").BuildOptions} */
 const config = {
-    entryPoints: ["src/entry.ts"],
+    entryPoints: ["src/minimal.ts"],
     bundle: true,
     outfile: "dist/pikacord.js",
     format: "iife",
