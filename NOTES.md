@@ -131,3 +131,10 @@ NEXT: collect 3 NVIDIA subagent outputs (manager scaffold, loader design, bundle
 - Build 7fc5d9a (run 51924321668, manifest 08:52:13Z, HBC 502460 B v98): fabric Proxy installed at Pikacord bundle eval (before host bundle); env line logs fabricTap/queueMicrotask/setImmediate/RN$enableMicrotasksInReact/NativeMicrotasksCxx/NativeMicrotasks/Timing/nativeFabric; fires queueMicrotask+setImmediate probes post-start.
 - VM harness PASS (early install before hooks, env line, probes fire, fabric counts in heartbeat).
 - Next device log: fabric.completeRoot>0 → Discord committed, check discord-log for what it waits on; completeRoot=0 → React never scheduled/committed, inspect env line (microtasks/timers/Timing).
+
+## 2026-12-26 — fourth device run (7fc5d9a): React never calls Fabric; env details
+- Log 14:24: early fabric tap active from bundle start, but createNode/completeRoot still 0 through +6s. env line: fabricTap=true queueMicrotask=function setImmediate=function microtasksInReact=true NativeMicrotasksCxx=false NativeMicrotasks=false Timing=false nativeFabric=true. queueMicrotask and setImmediate probes fired. runApplication('Discord') returned 15ms; no console warnings this run; heartbeats +1/+3/+6s alive.
+- So runApplication completes without throwing, JS microtasks/timers work, but React's concurrent work never reaches nativeFabricUIManager (or throws where nothing logs).
+- Build b0872ab (run 51924785512, manifest 08:56:56Z, HBC 503822 B v98): wraps queueMicrotask/setTimeout/setInterval/setImmediate at bundle eval and again after module 0 (InitializeCore polyfills) counting callback runs and logging+rethrowing exceptions caught inside callbacks; heartbeats report timers + timerErrors maps.
+- VM harness PASS: throwing setTimeout/queueMicrotask callbacks logged as "callback threw: <stack>" and counted in heartbeat timerErrors.
+- Next device log: callback-throw stack → React render error root cause; timers counts but no fabric calls → scheduler callback never ran / ran without work; no timer callbacks at all → scheduler primitive missing (Timing/Scheduler).
