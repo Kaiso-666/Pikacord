@@ -207,3 +207,8 @@ NEXT: collect 3 NVIDIA subagent outputs (manager scaffold, loader design, bundle
 ## 2026-12-26 — uwuify still silent on 741de84: command execute not reached?
 - Device log 22:32-22:33 (741de84): snowflake nonce works for normal sends — sendMessage resolved ok:true (hasErr:false, HTTP 200) for content "For someone to appear " and "." (normal messages). No nonce-injection entry for any uwuified content; no command throw logged. So uwuify's execute likely never ran (or command not found by Discord 358.15 when sending).
 - Added diagnostics in src/lib/api/commands/index.ts: log registered command id + lastBuiltInId + builtInCount; log first 5 getBuiltInCommands calls (type, res length, added count/ids); log execute invocation. Also guard NaN id (fallback "-1").
+
+## 2026-12-26 — uwuify vs firstmessage: applicationId type mismatch
+- Device log 22:55 (6500004): firstmessage command execute invoked (args=2) and link handler works. uwuify execute never invoked (3 attempts, no log).
+- Diff of plugin sources: FirstMessage registers applicationId:"-1" (string); uwuify registers applicationId:-1 (number). registerCommand used `??= "-1"`, so uwuify kept numeric -1. Discord 358.15 likely matches built-in commands by string applicationId "-1"; numeric -1 fails lookup/execution silently.
+- Fix: registerCommand normalizes command.applicationId = String(...) (and option untranslatedName/Description); logs command fields + up to 60 getBuiltInCommands calls for verification.

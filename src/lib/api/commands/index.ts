@@ -34,7 +34,7 @@ export function patchCommands() {
         const added = commands.filter(c =>
             (type instanceof Array ? type.includes(c.type) : type === c.type)
             && c.__bunny?.shouldHide?.() !== false);
-        if (builtInLogs < 5) {
+        if (builtInLogs < 60) {
             builtInLogs++;
             try {
                 bootLog(`Pikacord: getBuiltInCommands type=${JSON.stringify(type)} res=${res?.length} adding=${added.length} (${added.map(c => c.name + ":" + c.id).join(",")})`);
@@ -82,7 +82,9 @@ export function registerCommand(command: BunnyApplicationCommand): () => void {
         shouldHide: command.shouldHide
     };
 
-    command.applicationId ??= "-1";
+    // Built-in commands use string "-1"; plugins sometimes pass numeric -1 (uwuify does),
+    // which Discord 358.15 may reject when matching/executing built-in commands.
+    command.applicationId = String(command.applicationId ?? "-1");
     command.type ??= ApplicationCommandType.CHAT;
     command.inputType = ApplicationCommandInputType.BUILT_IN;
     command.displayName ??= command.name;
@@ -92,8 +94,14 @@ export function registerCommand(command: BunnyApplicationCommand): () => void {
 
     if (command.options) for (const opt of command.options) {
         opt.displayName ??= opt.name;
+        opt.untranslatedName ??= opt.name;
         opt.displayDescription ??= opt.description;
+        opt.untranslatedDescription ??= opt.description;
     }
+
+    try {
+        bootLog(`Pikacord: command '${command.name}' fields appId=${JSON.stringify(command.applicationId)} type=${command.type} inputType=${command.inputType} options=${JSON.stringify((command.options ?? []).map(o => ({ n: o.name, t: o.type, r: o.required })))}`);
+    } catch { }
 
     instead("execute", command, (args, orig) => {
         let result: any;
