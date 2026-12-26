@@ -141,3 +141,43 @@ git fetch revenge 0076200 && git cherry-pick -x 0076200
 ---
 
 **Confirmation**: Nothing under `~/Pikacord` was modified except the creation of `docs/bundle-compat.md`.
+---
+
+## Plugin compatibility (must not vanish) — operator requirement
+
+Pikacord keeps full **Vendetta plugin support** (like Bunny). Nothing in the compat roadmap may
+drop a plugin-facing surface; any change that would break loading/installing/using a Vendetta plugin
+is **P0**.
+
+Code points (verified in `src/`):
+- `window.vendetta` + `src/core/vendetta/api.tsx` (`PROXY_PREFIX = "https://vd-plugins.github.io/proxy"`),
+  `src/core/vendetta/plugins.ts` (VdPluginManager, fetch/start/stop, settings), `storage.ts`, `Emitter.ts`, `alerts.ts`.
+- Registry: `https://vd-plugins.github.io/web/` → plugin base-URL list at
+  `https://vd-plugins.github.io/proxy/plugins.json` (JSON array of base URLs, live: HTTP 200).
+- Proxy rewrite: `src/core/vendetta/plugins.ts:41-44` maps `VD_PROXY_PREFIX` → `BUNNY_PROXY_PREFIX`
+  (`https://bn-plugins.github.io/vd-proxy`, `src/lib/utils/constants.ts:5`). Proxied plugins are
+  filtered by those prefixes in `src/core/ui/settings/pages/Plugins/index.tsx:69,125`.
+- Unified plugin models: `src/core/ui/settings/pages/Plugins/models/vendetta.ts` (Vendetta)
+  and `.../models/bunny.ts` (Bunny manifest, `src/lib/addons/types.ts`), sheets under `.../sheets/`.
+- Repos / PluginBrowser: `plugins/repositories.json` storage (`src/lib/addons/plugins/index.ts:25`),
+  `OFFICIAL_PLUGINS_REPO_URL = https://bn-plugins.github.io/dist/repo.json`, custom `repo.json` add UI
+  (`src/core/ui/settings/pages/PluginBrowser/index.tsx`).
+- Quick install: `src/core/plugins/quickinstall/url.tsx` + `forumPost.tsx` (filter on `VD_PROXY_PREFIX`,
+  server/channel ids `VD_DISCORD_SERVER_ID`, `VD_PLUGINS_CHANNEL_ID`, `VD_THEMES_CHANNEL_ID`).
+- Runtime dependencies of plugins: settings UI patches (`src/lib/ui/settings/patches/*`, tab/section
+  lookups), `window.modules` Map→Object handling (`src/entry.ts`), command registration
+  (`src/lib/api/commands/*`), patcher/JSX/flux hooks — the P0 items in Section 3.
+
+Rules:
+- Do **not** port Revenge commits that change/remove registry URLs, drop the Vendetta or Bunny manifest
+  format, rename `window.vendetta`/`window.bunny`, or change proxy prefix semantics.
+- Keep both `VD_PROXY_PREFIX` and `BUNNY_PROXY_PREFIX` (dual Vendetta + Bunny plugin support).
+- If a Discord update breaks `SettingsOverviewScreen`/panel patches (P0.2/P0.4), fix them with a BSD-3
+  port or original code — plugin settings pages render through that path.
+
+Regression checklist (device, per release):
+1. Install a plugin straight from the Vendetta registry (`vd-plugins.github.io`), enable it, confirm its
+   feature works after reload and its settings page opens.
+2. Install a Bunny-format plugin from a `repo.json` repository, enable, confirm settings + storage persist.
+3. Quick-install from a `vd-plugins.github.io/proxy/...` URL; confirm the unproxied warning flow in dev-disabled mode.
+4. Plugin list shows both proxied and unproxied plugins; toggling is debounced and list re-renders.
