@@ -3,7 +3,8 @@
  *
  * Mirrors lines to console.log (logcat tag ReactNativeJS) and to a file in the
  * app's external media directory, which other apps with storage access can read:
- * /storage/emulated/0/Android/media/app.pikacord/pikacord.log
+ * /storage/emulated/0/Android/media/com.discord/pikacord.log (fallback:
+ * Android/media/app.pikacord/pikacord.log from the earlier package name)
  *
  * NativeFileModule.writeFile only accepts a storageDir ("documents" = app files dir)
  * and joins the path with java.io.File without normalizing it, so the relative path
@@ -11,7 +12,11 @@
  */
 
 const FILE_MODULE_NAMES = ["NativeFileModule", "RTNFileManager", "DCDFileManager"];
-const LOG_RELATIVE_PATH = "../../../../../storage/emulated/0/Android/media/app.pikacord/pikacord.log";
+const LOG_RELATIVE_PATHS = [
+    "../../../../../storage/emulated/0/Android/media/com.discord/pikacord.log",
+    "../../../../../storage/emulated/0/Android/media/app.pikacord/pikacord.log",
+];
+let activeLogPath = -1;
 const MAX_LINES = 4000;
 
 const lines: string[] = [];
@@ -70,9 +75,22 @@ function flushOnce(): Promise<unknown> {
     if (!mod || typeof mod.writeFile !== "function") return Promise.resolve();
 
     // Snapshots the buffer at flush time, so bursts of lines become one write.
-    return Promise.resolve()
-        .then(() => mod.writeFile("documents", LOG_RELATIVE_PATH, lines.join("\n") + "\n", "utf8"))
-        .catch(() => { /* file logging is best-effort */ });
+    // The package is com.discord now, so try its own media dir first and remember
+    // whichever path succeeds.
+    const text = lines.join("\n") + "\n";
+    const tryFrom = (idx: number): Promise<unknown> => {
+        if (idx >= LOG_RELATIVE_PATHS.length) return Promise.resolve();
+        return Promise.resolve()
+            .then(() => mod.writeFile("documents", LOG_RELATIVE_PATHS[idx], text, "utf8"))
+            .then(() => { activeLogPath = idx; })
+            .catch(() => (idx === activeLogPath || activeLogPath === -1 ? tryFrom(idx + 1) : Promise.resolve()));
+    };
+    if (activeLogPath >= 0) {
+        return Promise.resolve()
+            .then(() => mod.writeFile("documents", LOG_RELATIVE_PATHS[activeLogPath], text, "utf8"))
+            .catch(() => { activeLogPath = -1; return tryFrom(0); });
+    }
+    return tryFrom(0);
 }
 
 function writeFile() {

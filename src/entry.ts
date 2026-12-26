@@ -1,7 +1,7 @@
 import type { Metro } from "@metro/types";
 import { bootLog } from "@lib/utils/bootLog";
 import { version } from "bunny-build-info";
-const { instead, after } = require("spitroast");
+const { instead } = require("spitroast");
 
 // @ts-ignore - window is defined later in the bundle, so we assign it early
 globalThis.window = globalThis;
@@ -9,51 +9,6 @@ globalThis.window = globalThis;
 bootLog("Pikacord: bundle starting", `version=${version}`);
 
 const reportMessages: string[] = [];
-
-// React's Fabric renderer reads global.nativeFabricUIManager when its module is
-// first evaluated (which can happen during the host bundle's eager requires),
-// so this tap has to exist before the host bundle is evaluated.
-const fabricStats = { createNode: 0, completeRoot: 0, cloneNode: 0, cloneNodeWithNewChildren: 0 };
-let fabricTapInstalled = false;
-let fabricTapRef: any = null;
-
-function installFabricTap() {
-    if (fabricTapInstalled) return;
-    try {
-        const nativeFabric: any = (globalThis as any).nativeFabricUIManager;
-        if (!nativeFabric) {
-            log("Pikacord: nativeFabricUIManager not available yet");
-            return;
-        }
-        if (typeof Proxy !== "function") {
-            log("Pikacord: Proxy unavailable, fabric tap skipped");
-            return;
-        }
-        const tapped = new Proxy(nativeFabric, {
-            get(target, prop) {
-                const value = Reflect.get(target, prop, target);
-                if (typeof value !== "function") return value;
-                if (typeof prop === "string" && prop in fabricStats) {
-                    return (...args: any[]) => {
-                        (fabricStats as any)[prop]++;
-                        const n = (fabricStats as any)[prop];
-                        if (n <= 3) {
-                            log(`Pikacord: fabric.${prop} #${n}`, prop === "createNode" ? `view=${String(args[1])} rootTag=${String(args[2])}` : `rootTag=${String(args[0])}`);
-                        }
-                        return value.apply(target, args);
-                    };
-                }
-                return value.bind(target);
-            }
-        });
-        (globalThis as any).nativeFabricUIManager = tapped;
-        fabricTapInstalled = true;
-        fabricTapRef = tapped;
-        log("Pikacord: fabric tap installed (early)");
-    } catch (e) {
-        log("Pikacord: fabric tap failed:", formatFailure(e));
-    }
-}
 
 function formatFailure(e: any): string {
     if (e instanceof Error) return e.stack ?? `${e.name}: ${e.message}`;
@@ -64,63 +19,6 @@ function log(...args: any[]) {
     // Mirrors to console (logcat) and to Android/media/app.pikacord/pikacord.log.
     bootLog(...args);
 }
-
-function formatArgAny(arg: any): string {
-    if (typeof arg === "string") return arg;
-    if (arg instanceof Error) return arg.stack ?? `${arg.name}: ${arg.message}`;
-    try {
-        return JSON.stringify(arg);
-    } catch {
-        return String(arg);
-    }
-}
-
-installFabricTap();
-
-// React's concurrent scheduler runs render work from microtask/timer callbacks.
-// Wrapping them shows if that work ever runs and catches exceptions that would
-// otherwise die inside the native task executor without reaching console.error.
-const timerStats: Record<string, number> = {};
-const timerErrors: Record<string, number> = {};
-let timerTapInstalled = false;
-
-function installTimerTap() {
-    if (timerTapInstalled) return;
-    timerTapInstalled = true;
-    const g: any = globalThis;
-
-    for (const name of ["queueMicrotask", "setTimeout", "setInterval", "setImmediate"] as const) {
-        try {
-            const current = g[name];
-            if (typeof current !== "function" || (current as any).__pikacordTimerWrap) continue;
-
-            const wrapped = function (this: any, callback: any, ...rest: any[]) {
-                if (typeof callback !== "function") return current.call(g, callback, ...rest);
-
-                const wrappedCallback = function (this: any, ...args: any[]) {
-                    timerStats[name] = (timerStats[name] ?? 0) + 1;
-                    try {
-                        return callback.apply(this, args);
-                    } catch (e) {
-                        timerErrors[name] = (timerErrors[name] ?? 0) + 1;
-                        if (timerErrors[name] <= 20) log(`Pikacord: ${name} callback threw:`, formatFailure(e));
-                        throw e;
-                    }
-                };
-
-                return current.call(g, wrappedCallback, ...rest);
-            };
-            (wrapped as any).__pikacordTimerWrap = true;
-            g[name] = wrapped;
-        } catch (e) {
-            log(`Pikacord: timer tap ${name} failed:`, formatFailure(e));
-        }
-    }
-
-    log("Pikacord: timer tap installed");
-}
-
-installTimerTap();
 
 // Capture JS errors raised after startup (e.g. while Discord renders its root
 // component) so they end up in pikacord.log instead of only logcat.
@@ -306,75 +204,6 @@ if (typeof window.__r === "undefined") {
             log("Pikacord: installing error handler failed:", formatFailure(e));
         }
 
-        // Environment probes: React's scheduler relies on the bridgeless
-        // microtask/immediate globals and on TurboModules resolving.
-        installFabricTap();
-        // InitializeCore's polyfills may have replaced the timer globals after
-        // the bundle-time wrap; wrap whatever is current now.
-        if ((globalThis as any).queueMicrotask?.__pikacordTimerWrap !== true
-            || (globalThis as any).setTimeout?.__pikacordTimerWrap !== true) {
-            timerTapInstalled = false;
-            installTimerTap();
-        }
-        try {
-            const g: any = globalThis;
-            const hasTurbo = (name: string) => {
-                try {
-                    return typeof g.__turboModuleProxy === "function" && !!g.__turboModuleProxy(name);
-                } catch {
-                    return false;
-                }
-            };
-            log(
-                "Pikacord: env",
-                `fabricTap=${fabricTapInstalled}`,
-                `fabricTapActive=${fabricTapRef != null && (globalThis as any).nativeFabricUIManager === fabricTapRef}`,
-                `queueMicrotask=${typeof g.queueMicrotask}`,
-                `setImmediate=${typeof g.setImmediate}`,
-                `microtasksInReact=${String(g.RN$enableMicrotasksInReact)}`,
-                `NativeMicrotasksCxx=${hasTurbo("NativeMicrotasksCxx")}`,
-                `NativeMicrotasks=${hasTurbo("NativeMicrotasks")}`,
-                `Timing=${hasTurbo("Timing")}`,
-                `nativeFabric=${!!g.nativeFabricUIManager}`
-            );
-            if (typeof g.queueMicrotask === "function") {
-                g.queueMicrotask(() => log("Pikacord: queueMicrotask probe fired"));
-            }
-            if (typeof g.setImmediate === "function") {
-                g.setImmediate(() => log("Pikacord: setImmediate probe fired"));
-            }
-        } catch (e) {
-            log("Pikacord: env probe failed:", formatFailure(e));
-        }
-
-        // Discord's own JS logs.
-        let jsLogBudget = 200;
-        let inLogTap = false;
-        try {
-            if (typeof (globalThis as any).nativeLoggingHook === "function") {
-                after("nativeLoggingHook", globalThis, (args: any[]) => {
-                    if (inLogTap) return;
-                    try {
-                        if (jsLogBudget <= 0) return;
-                        const message = typeof args[0] === "string" ? args[0] : formatArgAny(args[0]);
-                        if (message.includes("Pikacord:") || message.includes("[Pikacord]")) return;
-                        jsLogBudget--;
-                        inLogTap = true;
-                        try {
-                            log(`Pikacord: discord-log[${String(args[1])}]: ${message}`);
-                        } finally {
-                            inLogTap = false;
-                        }
-                    } catch { /* ignore */ }
-                });
-                log("Pikacord: nativeLoggingHook tap installed");
-            } else {
-                log("Pikacord: nativeLoggingHook missing");
-            }
-        } catch (e) {
-            log("Pikacord: nativeLoggingHook tap failed:", formatFailure(e));
-        }
-
         try {
             const registry = window.RN$AppRegistry;
             log(
@@ -388,7 +217,7 @@ if (typeof window.__r === "undefined") {
 
         for (const delay of [1000, 3000, 6000]) {
             try {
-                setTimeout(() => log(`Pikacord: heartbeat +${delay}ms (js thread alive) fabric=${JSON.stringify(fabricStats)} timers=${JSON.stringify(timerStats)} timerErrors=${JSON.stringify(timerErrors)}`), delay);
+                setTimeout(() => log(`Pikacord: heartbeat +${delay}ms (js thread alive)`), delay);
             } catch { /* ignore */ }
         }
     };
@@ -510,22 +339,16 @@ if (typeof window.__r === "undefined") {
             if (reportMessages.length) showReport();
         };
 
-        // Diagnostic bisect: run Discord with the loader deferral but without
-        // any Pikacord init patches.
-        const SKIP_CORE_INIT = true;
-
         const startDiscord = async () => {
-            log(`Pikacord: initializing (skipCoreInit=${SKIP_CORE_INIT})`);
-            if (!SKIP_CORE_INIT) {
-                try {
-                    await initializePikacord();
-                    log("Pikacord: init finished");
-                } catch (e) {
-                    log("Pikacord: init escaped its error handler:", formatFailure(e));
-                }
+            log("Pikacord: initializing");
+            try {
+                await initializePikacord();
+                log("Pikacord: init finished");
+            } catch (e) {
+                log("Pikacord: init escaped its error handler:", formatFailure(e));
             }
 
-            finishStartup(SKIP_CORE_INIT ? "core init skipped" : "init finished");
+            finishStartup("init finished");
         };
 
         if (typeof setTimeout === "function") {
