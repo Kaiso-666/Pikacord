@@ -10,6 +10,49 @@ bootLog("Pikacord: bundle starting", `version=${version}`);
 
 const reportMessages: string[] = [];
 
+// React's Fabric renderer reads global.nativeFabricUIManager when its module is
+// first evaluated (which can happen during the host bundle's eager requires),
+// so this tap has to exist before the host bundle is evaluated.
+const fabricStats = { createNode: 0, completeRoot: 0, cloneNode: 0, cloneNodeWithNewChildren: 0 };
+let fabricTapInstalled = false;
+
+function installFabricTap() {
+    if (fabricTapInstalled) return;
+    try {
+        const nativeFabric: any = (globalThis as any).nativeFabricUIManager;
+        if (!nativeFabric) {
+            log("Pikacord: nativeFabricUIManager not available yet");
+            return;
+        }
+        if (typeof Proxy !== "function") {
+            log("Pikacord: Proxy unavailable, fabric tap skipped");
+            return;
+        }
+        const tapped = new Proxy(nativeFabric, {
+            get(target, prop) {
+                const value = Reflect.get(target, prop, target);
+                if (typeof value !== "function") return value;
+                if (typeof prop === "string" && prop in fabricStats) {
+                    return (...args: any[]) => {
+                        (fabricStats as any)[prop]++;
+                        const n = (fabricStats as any)[prop];
+                        if (n <= 3) {
+                            log(`Pikacord: fabric.${prop} #${n}`, prop === "createNode" ? `view=${String(args[1])} rootTag=${String(args[2])}` : `rootTag=${String(args[0])}`);
+                        }
+                        return value.apply(target, args);
+                    };
+                }
+                return value.bind(target);
+            }
+        });
+        (globalThis as any).nativeFabricUIManager = tapped;
+        fabricTapInstalled = true;
+        log("Pikacord: fabric tap installed (early)");
+    } catch (e) {
+        log("Pikacord: fabric tap failed:", formatFailure(e));
+    }
+}
+
 function formatFailure(e: any): string {
     if (e instanceof Error) return e.stack ?? `${e.name}: ${e.message}`;
     return e?.toString?.() ?? String(e);
@@ -29,6 +72,8 @@ function formatArgAny(arg: any): string {
         return String(arg);
     }
 }
+
+installFabricTap();
 
 // Capture JS errors raised after startup (e.g. while Discord renders its root
 // component) so they end up in pikacord.log instead of only logcat.
@@ -214,36 +259,40 @@ if (typeof window.__r === "undefined") {
             log("Pikacord: installing error handler failed:", formatFailure(e));
         }
 
-        // Taps for "did React ever commit?" and Discord's own JS logs.
-        const fabricStats = { createNode: 0, completeRoot: 0, cloneNode: 0, cloneNodeWithNewChildren: 0 };
+        // Environment probes: React's scheduler relies on the bridgeless
+        // microtask/immediate globals and on TurboModules resolving.
+        installFabricTap();
         try {
-            const nativeFabric: any = (globalThis as any).nativeFabricUIManager;
-            log(`Pikacord: nativeFabricUIManager=${!!nativeFabric}`);
-            if (nativeFabric && typeof Proxy === "function") {
-                const tapped = new Proxy(nativeFabric, {
-                    get(target, prop) {
-                        const value = Reflect.get(target, prop, target);
-                        if (typeof value !== "function") return value;
-                        if (typeof prop === "string" && prop in fabricStats) {
-                            return (...args: any[]) => {
-                                (fabricStats as any)[prop]++;
-                                const n = (fabricStats as any)[prop];
-                                if (n <= 3) {
-                                    log(`Pikacord: fabric.${prop} #${n}`, prop === "createNode" ? `view=${String(args[1])} rootTag=${String(args[2])}` : `rootTag=${String(args[0])}`);
-                                }
-                                return value.apply(target, args);
-                            };
-                        }
-                        return value.bind(target);
-                    }
-                });
-                (globalThis as any).nativeFabricUIManager = tapped;
-                log("Pikacord: fabric tap installed");
+            const g: any = globalThis;
+            const hasTurbo = (name: string) => {
+                try {
+                    return typeof g.__turboModuleProxy === "function" && !!g.__turboModuleProxy(name);
+                } catch {
+                    return false;
+                }
+            };
+            log(
+                "Pikacord: env",
+                `fabricTap=${fabricTapInstalled}`,
+                `queueMicrotask=${typeof g.queueMicrotask}`,
+                `setImmediate=${typeof g.setImmediate}`,
+                `microtasksInReact=${String(g.RN$enableMicrotasksInReact)}`,
+                `NativeMicrotasksCxx=${hasTurbo("NativeMicrotasksCxx")}`,
+                `NativeMicrotasks=${hasTurbo("NativeMicrotasks")}`,
+                `Timing=${hasTurbo("Timing")}`,
+                `nativeFabric=${!!g.nativeFabricUIManager}`
+            );
+            if (typeof g.queueMicrotask === "function") {
+                g.queueMicrotask(() => log("Pikacord: queueMicrotask probe fired"));
+            }
+            if (typeof g.setImmediate === "function") {
+                g.setImmediate(() => log("Pikacord: setImmediate probe fired"));
             }
         } catch (e) {
-            log("Pikacord: fabric tap failed:", formatFailure(e));
+            log("Pikacord: env probe failed:", formatFailure(e));
         }
 
+        // Discord's own JS logs.
         let jsLogBudget = 200;
         let inLogTap = false;
         try {
