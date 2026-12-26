@@ -109,39 +109,41 @@ if (typeof window.__r === "undefined") {
         // AppRegistry.js installs that global only while the host entry module (module 0)
         // runs, and module 0 is delayed until Pikacord is initialized, so serve the native
         // calls from a stand-in and replay them once AppRegistry.js has replaced it.
-        let appRegistryStandIn: any = null;
-        if (!window.RN$AppRegistry) {
-            appRegistryStandIn = {
-                runApplication() {},
-                setSurfaceProps() {},
-            };
-            window.RN$AppRegistry = appRegistryStandIn;
-        }
+        if (window.RN$Bridgeless === true || window.RN$AppRegistry) {
+            let appRegistryStandIn: any = null;
+            if (!window.RN$AppRegistry) {
+                appRegistryStandIn = {
+                    runApplication() {},
+                    setSurfaceProps() {},
+                };
+                window.RN$AppRegistry = appRegistryStandIn;
+            }
 
-        if (appRegistryStandIn) {
-            const replayWhenReady = (method: string, args: any[], attempt = 0) => {
-                const registry = window.RN$AppRegistry;
-                if (registry && registry !== appRegistryStandIn && typeof registry[method] === "function") {
-                    registry[method](...args);
-                    return;
-                }
+            if (appRegistryStandIn) {
+                const replayWhenReady = (method: string, args: any[], attempt = 0) => {
+                    const registry = window.RN$AppRegistry;
+                    if (registry && registry !== appRegistryStandIn && typeof registry[method] === "function") {
+                        registry[method](...args);
+                        return;
+                    }
 
-                // Host entry may import AppRegistry lazily; keep the call queued for a while.
-                if (attempt < 600 && typeof setTimeout === "function") {
-                    setTimeout(() => replayWhenReady(method, args, attempt + 1), 16);
-                } else {
-                    console.log(`Pikacord: dropped deferred AppRegistry.${method} call`);
-                }
-            };
+                    // Host entry may import AppRegistry lazily; keep the call queued for a while.
+                    if (attempt < 600 && typeof setTimeout === "function") {
+                        setTimeout(() => replayWhenReady(method, args, attempt + 1), 16);
+                    } else {
+                        console.log(`Pikacord: dropped deferred AppRegistry.${method} call`);
+                    }
+                };
 
-            deferMethodExecution(appRegistryStandIn, "runApplication", undefined, ({ args }) => {
-                replayWhenReady("runApplication", args);
-            });
-            deferMethodExecution(appRegistryStandIn, "setSurfaceProps", undefined, ({ args }) => {
-                replayWhenReady("setSurfaceProps", args);
-            });
-        } else {
-            deferMethodExecution(window.RN$AppRegistry, "runApplication");
+                deferMethodExecution(appRegistryStandIn, "runApplication", undefined, ({ args }) => {
+                    replayWhenReady("runApplication", args);
+                });
+                deferMethodExecution(appRegistryStandIn, "setSurfaceProps", undefined, ({ args }) => {
+                    replayWhenReady("setSurfaceProps", args);
+                });
+            } else {
+                deferMethodExecution(window.RN$AppRegistry, "runApplication");
+            }
         }
 
         const startDiscord = async () => {
