@@ -1,7 +1,7 @@
 import type { Metro } from "@metro/types";
 import { bootLog } from "@lib/utils/bootLog";
 import { version } from "bunny-build-info";
-const { instead } = require("spitroast");
+const { instead, after } = require("spitroast");
 
 // @ts-ignore - window is defined later in the bundle, so we assign it early
 globalThis.window = globalThis;
@@ -18,6 +18,16 @@ function formatFailure(e: any): string {
 function log(...args: any[]) {
     // Mirrors to console (logcat) and to Android/media/app.pikacord/pikacord.log.
     bootLog(...args);
+}
+
+function formatArgAny(arg: any): string {
+    if (typeof arg === "string") return arg;
+    if (arg instanceof Error) return arg.stack ?? `${arg.name}: ${arg.message}`;
+    try {
+        return JSON.stringify(arg);
+    } catch {
+        return String(arg);
+    }
 }
 
 // Capture JS errors raised after startup (e.g. while Discord renders its root
@@ -204,6 +214,63 @@ if (typeof window.__r === "undefined") {
             log("Pikacord: installing error handler failed:", formatFailure(e));
         }
 
+        // Taps for "did React ever commit?" and Discord's own JS logs.
+        const fabricStats = { createNode: 0, completeRoot: 0, cloneNode: 0, cloneNodeWithNewChildren: 0 };
+        try {
+            const nativeFabric: any = (globalThis as any).nativeFabricUIManager;
+            log(`Pikacord: nativeFabricUIManager=${!!nativeFabric}`);
+            if (nativeFabric && typeof Proxy === "function") {
+                const tapped = new Proxy(nativeFabric, {
+                    get(target, prop) {
+                        const value = Reflect.get(target, prop, target);
+                        if (typeof value !== "function") return value;
+                        if (typeof prop === "string" && prop in fabricStats) {
+                            return (...args: any[]) => {
+                                (fabricStats as any)[prop]++;
+                                const n = (fabricStats as any)[prop];
+                                if (n <= 3) {
+                                    log(`Pikacord: fabric.${prop} #${n}`, prop === "createNode" ? `view=${String(args[1])} rootTag=${String(args[2])}` : `rootTag=${String(args[0])}`);
+                                }
+                                return value.apply(target, args);
+                            };
+                        }
+                        return value.bind(target);
+                    }
+                });
+                (globalThis as any).nativeFabricUIManager = tapped;
+                log("Pikacord: fabric tap installed");
+            }
+        } catch (e) {
+            log("Pikacord: fabric tap failed:", formatFailure(e));
+        }
+
+        let jsLogBudget = 200;
+        let inLogTap = false;
+        try {
+            if (typeof (globalThis as any).nativeLoggingHook === "function") {
+                after("nativeLoggingHook", globalThis, (args: any[]) => {
+                    if (inLogTap) return;
+                    try {
+                        if (jsLogBudget <= 0) return;
+                        const message = typeof args[0] === "string" ? args[0] : formatArgAny(args[0]);
+                        if (message.includes("Pikacord:") || message.includes("[Pikacord]")) return;
+                        jsLogBudget--;
+                        inLogTap = true;
+                        try {
+                            log(`Pikacord: discord-log[${String(args[1])}]: ${message}`);
+                        } finally {
+                            inLogTap = false;
+                        }
+                    } catch { /* ignore */ }
+                });
+                log("Pikacord: nativeLoggingHook tap installed");
+            } else {
+                log("Pikacord: nativeLoggingHook missing");
+            }
+        } catch (e) {
+            log("Pikacord: nativeLoggingHook tap failed:", formatFailure(e));
+        }
+
         try {
             const registry = window.RN$AppRegistry;
             log(
@@ -217,7 +284,7 @@ if (typeof window.__r === "undefined") {
 
         for (const delay of [1000, 3000, 6000]) {
             try {
-                setTimeout(() => log(`Pikacord: heartbeat +${delay}ms (js thread alive)`), delay);
+                setTimeout(() => log(`Pikacord: heartbeat +${delay}ms (js thread alive) fabric=${JSON.stringify(fabricStats)}`), delay);
             } catch { /* ignore */ }
         }
     };
