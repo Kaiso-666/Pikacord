@@ -4,6 +4,8 @@ import { createFilterDefinition } from "@metro/factories";
 import { findExports } from "@metro/finders";
 import { findByDisplayNameLazy, findByNameLazy, findByProps, findByPropsLazy } from "@metro/wrappers";
 
+import PikacordCard from "@lib/ui/components/Card";
+
 import * as t from "./types/components";
 
 const bySingularProp = createFilterDefinition<[string]>(
@@ -51,8 +53,9 @@ export const FormSwitch = findSingular("FormSwitch");
 export const FormRadio = findSingular("FormRadio");
 export const FormCheckbox = findSingular("FormCheckbox");
 
-// Card
-export const Card = findProp("Card");
+// Card: Discord's own Card throws AnimatedValue(undefined) in custom pages/alerts on 358.15,
+// so use our plain themed View instead.
+export const Card = PikacordCard as any;
 export const RedesignCompat = proxyLazy(() => findByProps("RedesignCompat").RedesignCompat);
 
 // Alert
