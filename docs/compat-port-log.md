@@ -146,6 +146,7 @@
 - `src/lib/api/debug.ts`, `src/metro/internals/caches.ts`: `NativeClientInfoModule.getConstants().Version/.Build`.
 - `scripts/build.mjs`: esbuild `define: { window: "globalThis" }`.
 - `src/global.d.ts`: `__turboModuleProxy` declaration.
+- **Pikacord addition (not in Revenge)**: `src/entry.ts` installs a stand-in `globalThis.RN$AppRegistry` when it is absent at `__r(0)`. Native `AppRegistryBinding::startSurface` (RN 0.80, `UIManager.cpp`) reads that global directly and throws `Global was not installed` if missing; `AppRegistry.js` only installs it while module 0 executes, which Pikacord delays. Calls are queued and replayed against the real `AppRegistry` once module 0 has loaded.
 
 ---
 
