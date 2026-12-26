@@ -1,53 +1,71 @@
 name: Build
+
 on:
     push:
-        branches: [main, dev]
+        branches: [main]
         paths-ignore:
             - "**/*.md"
+    pull_request:
+        branches: [main]
+    workflow_dispatch:
+
+concurrency:
+    group: build-${{ github.ref }}
+    cancel-in-progress: true
+
+permissions:
+    contents: write
+
+env:
+    # On PRs build the source branch; otherwise the branch that was pushed / dispatched.
+    BRANCH: ${{ github.head_ref || github.ref_name }}
 
 jobs:
     build:
-        name: Build and push
+        name: Build bundle
         runs-on: ubuntu-latest
 
         steps:
-          - name: Checkout
-            uses: actions/checkout@v4
+            - uses: actions/checkout@v4
 
-          - name: Checkout builds
-            uses: actions/checkout@v4
-            with:
-                repository: "bunny-mod/builds"
-                path: "builds"
-                token: ${{ secrets.BUILDS_TOKEN }}
-                ref: ${{ github.ref_name }}
+            - uses: pnpm/action-setup@v4
+              with:
+                  version: 9
 
-          - uses: actions/setup-node@v4
-            with:
-                node-version: 20
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: 20
+                  cache: pnpm
 
-          - name: Install pnpm and dependencies
-            run: |
-                npm i -g pnpm
-                pnpm i\
+            - name: Install dependencies
+              run: pnpm i --frozen-lockfile
 
-          - name: Build
-            run: pnpm build --release-branch=${{ github.ref_name }} --build-minify
-          
-          # TODO: Check for linting?
+            - name: Build
+              run: pnpm build --release-branch=${{ env.BRANCH }} --build-minify
 
-          - name: Push builds
-            run: |
-                rm $GITHUB_WORKSPACE/builds/* || true
-                cp -r dist/* $GITHUB_WORKSPACE/builds || true
-                cd $GITHUB_WORKSPACE/builds
-                git config --local user.email "actions@github.com"
-                git config --local user.name "GitHub Actions"
-                git add .
-                git commit -m "Build $GITHUB_SHA" || exit 0
-                git push
+            - name: Upload artifact
+              uses: actions/upload-artifact@v4
+              with:
+                  name: build-${{ env.BRANCH }}-${{ github.sha }}
+                  path: dist/
+                  if-no-files-found: error
+                  retention-days: 14
 
-          - name: Purge CDN cache
-            run: |
-                curl https://purge.jsdelivr.net/gh/pyoncord/bunny-build-infos@${{ github.ref_name }}/bunny.js
-                
+            # Only real pushes publish: PRs from forks have a read-only token.
+            - name: Publish to builds branch
+              if: github.event_name != 'pull_request'
+              run: |
+                  set -euo pipefail
+                  STAGE="$RUNNER_TEMP/publish"
+                  rm -rf "$STAGE" && mkdir -p "$STAGE"
+                  cp dist/* "$STAGE/"
+                  cd "$STAGE"
+                  git init -q -b builds
+                  git config user.email "actions@github.com"
+                  git config user.name "GitHub Actions"
+                  git add -A
+                  git commit -q -m "Build ${GITHUB_SHA::7} (${BRANCH})"
+                  # orphan history, force-pushed: branch always holds only the latest bundle
+                  git push -q --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" builds:builds
+              env:
+                  GH_TOKEN: ${{ github.token }}
