@@ -6,6 +6,8 @@ A community fork of [Bunny](https://github.com/bunny-mod/Bunny), a mod for Disco
 
 > Pikacord is **not** affiliated with or endorsed by Pyoncord, the Bunny team, or Nintendo / The Pokémon Company. "Pikachu" belongs to Nintendo; the Pikacord icon is an original rabbit-with-a-bolt mascot.
 
+Support server: [discord.gg/JbJjgkMjEF](https://discord.gg/JbJjgkMjEF) · Site: [kaiso-666.github.io/Pikacord](https://kaiso-666.github.io/Pikacord/)
+
 ## Installing
 
 ### Android — standalone app, no root (recommended)

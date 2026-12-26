@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pikacord — Discord mod for Android, no root</title>
+  <meta name="description" content="Pikacord is a community mod for Discord on Android. Install with one APK, keep your plugins, skip root. Open source, BSD-3-Clause.">
+  <meta name="theme-color" content="#ffd60a">
+  <link rel="icon" type="image/png" href="assets/icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Instrument+Sans:ital,wght@0,400;0,500;0,600;1,400&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="site.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="brand" href="#top" aria-label="Pikacord home">
+        <img src="assets/icon.png" alt="" width="36" height="36">
+        <span>Pikacord</span>
+      </a>
+      <nav class="nav" aria-label="Main">
+        <a href="#install">Install</a>
+        <a href="#plugins">Plugins</a>
+        <a href="#loaders">Loaders</a>
+        <a href="#faq">FAQ</a>
+        <a href="https://discord.gg/JbJjgkMjEF" rel="noopener">Support</a>
+        <a class="nav-gh" href="https://github.com/Kaiso-666/Pikacord" rel="noopener">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero wrap" id="top">
+      <div class="hero-copy">
+        <p class="kicker"><span class="dot" aria-hidden="true"></span> Community mod for Discord on Android</p>
+        <h1>Discord,<br><span class="mark">with plugins.</span></h1>
+        <p class="lede">Pikacord patches the Discord already on your phone, signs it locally and installs it in place. No root, no PC, no separate app to juggle — just your Discord with plugins that work.</p>
+        <div class="cta-row">
+          <a class="btn btn-primary" href="https://github.com/Kaiso-666/PikacordManager/releases/latest/download/pikacord-manager.apk">
+            Download Pikacord Manager
+            <span class="btn-sub">APK · latest release</span>
+          </a>
+          <a class="btn btn-ghost" href="#install">How it works</a>
+        </div>
+        <p class="fineprint">Free and open source (BSD-3-Clause). The manager never redistributes Discord's APK.</p>
+      </div>
+
+      <div class="hero-art" aria-hidden="true">
+        <div class="sticker">no root</div>
+        <div class="panel">
+          <div class="panel-head">
+            <img src="assets/icon.png" alt="" width="28" height="28">
+            <div>
+              <strong>Pikacord</strong>
+              <span>Settings · Plugins</span>
+            </div>
+            <span class="pill">3 on</span>
+          </div>
+          <ul class="plugin-list">
+            <li>
+              <span class="p-ico y">u</span>
+              <span class="p-txt"><b>uwuify</b><small>slash command</small></span>
+              <span class="switch on"></span>
+            </li>
+            <li>
+              <span class="p-ico c">m</span>
+              <span class="p-txt"><b>message-logger</b><small>keeps deleted messages</small></span>
+              <span class="switch on"></span>
+            </li>
+            <li>
+              <span class="p-ico p">f</span>
+              <span class="p-txt"><b>Freemoji</b><small>emoji everywhere</small></span>
+              <span class="switch on"></span>
+            </li>
+          </ul>
+          <div class="panel-foot">
+            <span class="bolt" aria-hidden="true">⚡</span>
+            <span>Vendetta + Bunny plugin formats</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="features wrap" aria-label="What Pikacord does">
+      <article class="feat f-yellow">
+        <h2>Plugins, both formats</h2>
+        <p>Pikacord keeps the Vendetta and Bunny plugin APIs: URL installs, slash commands, settings pages and plugin storage all still work.</p>
+      </article>
+      <article class="feat f-paper">
+        <h2>No root, no PC</h2>
+        <p>The manager reads the Discord APKs on your phone, patches them on-device, signs with a local key and installs the result.</p>
+      </article>
+      <article class="feat f-ink">
+        <h2>Stays in Discord's place</h2>
+        <p>Package stays <code>com.discord</code> and the launcher name stays Discord, because renaming the package breaks Discord's own startup.</p>
+      </article>
+      <article class="feat f-cyan">
+        <h2>Updates over the top</h2>
+        <p>New Pikacord builds install right over the existing app — no uninstall. The manager checks GitHub Releases for its own updates too.</p>
+      </article>
+    </section>
+
+    <section class="section wrap" id="install">
+      <div class="section-head">
+        <h2>Install in five steps</h2>
+        <p>You need the official Discord app installed first, so the manager can copy the exact build your phone runs.</p>
+      </div>
+      <div class="steps">
+        <div class="step">
+          <span class="num">1</span>
+          <div>
+            <h3>Get the manager</h3>
+            <p>Download <a href="https://github.com/Kaiso-666/PikacordManager/releases/latest/download/pikacord-manager.apk">pikacord-manager.apk</a> and install it. Allow “Install unknown apps” for Pikacord Manager when Android asks.</p>
+          </div>
+        </div>
+        <div class="step">
+          <span class="num">2</span>
+          <div>
+            <h3>Save your Discord copy</h3>
+            <p>Open the manager while Discord is installed and tap <strong>Install Pikacord</strong>. It saves Discord's base APK and every split to its private storage, then asks you to uninstall Discord.</p>
+          </div>
+        </div>
+        <div class="step">
+          <span class="num">3</span>
+          <div>
+            <h3>Uninstall Discord</h3>
+            <p>Remove the official app. This clears its local data and login on this phone — your account and messages stay on Discord's servers, so you'll sign in again later.</p>
+          </div>
+        </div>
+        <div class="step">
+          <span class="num">4</span>
+          <div>
+            <h3>Install Pikacord</h3>
+            <p>Tap <strong>Install again</strong> in the manager. It patches the saved copy on-device, signs it with a local key and installs it as Discord (package <code>com.discord</code>).</p>
+          </div>
+        </div>
+        <div class="step">
+          <span class="num">5</span>
+          <div>
+            <h3>Open and add plugins</h3>
+            <p>Launch Discord, sign in, then go to <strong>Settings → Pikacord → Plugins</strong> and tap <strong>+</strong> to install a plugin from a URL.</p>
+          </div>
+        </div>
+      </div>
+      <p class="callout"><strong>Later updates:</strong> when a new Pikacord build is published, open the manager and tap <strong>Install Pikacord</strong> — it updates over the existing install without uninstalling anything.</p>
+    </section>
+
+    <section class="section wrap" id="plugins">
+      <div class="section-head">
+        <h2>Plugins you already know</h2>
+        <p>Pikacord is a continuation of Bunny, so the plugin ecosystem comes with it.</p>
+      </div>
+      <div class="plugin-grid">
+        <article class="pcard">
+          <h3>Vendetta format</h3>
+          <p>Plugins built for <code>window.vendetta</code> load from a URL or the plugin proxy, register slash commands, patch Discord modules and render their own settings pages.</p>
+          <ul class="ticks">
+            <li>Install from URL in Settings → Pikacord → Plugins</li>
+            <li>Slash commands and settings components</li>
+            <li>Proxy rewrite to the working plugin mirror</li>
+          </ul>
+        </article>
+        <article class="pcard">
+          <h3>Bunny format</h3>
+          <p>Plugins built for <code>window.bunny</code> and repository manifests are supported too, including the plugin browser and repository management.</p>
+          <ul class="ticks">
+            <li>Repository manifests and plugin browser</li>
+            <li>Core plugins (quick install, badges)</li>
+            <li>Per-plugin storage and settings</li>
+          </ul>
+        </article>
+      </div>
+      <div class="plugin-how">
+        <h3>Add a plugin</h3>
+        <ol>
+          <li>Open <strong>Settings → Pikacord → Plugins</strong>.</li>
+          <li>Tap <strong>+</strong> and paste the plugin URL (for example from the <a href="https://bn-plugins.github.io/vd-web/" rel="noopener">Vendetta plugin list</a>).</li>
+          <li>Confirm the install, then toggle the plugin on.</li>
+        </ol>
+        <p class="note">Some older plugins were written for much older Discord builds. Pikacord ships compatibility shims for common breakages (message sending, links, UI components) and writes plugin errors to <code>pikacord.log</code> so they can be fixed.</p>
+      </div>
+    </section>
+
+    <section class="section wrap" id="loaders">
+      <div class="section-head">
+        <h2>Already using a loader?</h2>
+        <p>Pikacord also runs inside Bunny-compatible loaders with custom URL support. Those are separate upstream projects, listed for compatibility only.</p>
+      </div>
+      <div class="loader-box">
+        <div class="loader-copy">
+          <h3>Custom bundle URL</h3>
+          <p>Enable Developer Settings in Discord, turn on <strong>Load from custom url</strong> in your loader, paste this URL and restart Discord.</p>
+        </div>
+        <div class="code-row">
+          <code id="bundle-url">https://raw.githubusercontent.com/Kaiso-666/Pikacord/builds/pikacord.js</code>
+          <button class="copy" type="button" data-copy="#bundle-url">Copy</button>
+        </div>
+        <p class="loader-alt">Slow raw.githubusercontent? Try <code>https://cdn.jsdelivr.net/gh/Kaiso-666/Pikacord@builds/pikacord.js</code></p>
+      </div>
+    </section>
+
+    <section class="section wrap" id="faq">
+      <div class="section-head">
+        <h2>Questions</h2>
+      </div>
+      <div class="faq">
+        <details>
+          <summary>Does Pikacord replace Discord?</summary>
+          <p>Yes. It installs in Discord's place with package <code>com.discord</code> and the launcher name Discord. Renaming the package breaks Discord's own startup, so keeping the package is what makes Pikacord open normally. Your account and messages are unchanged; you sign in again after uninstalling the official app.</p>
+        </details>
+        <details>
+          <summary>Do I need root?</summary>
+          <p>No. The manager patches and signs the APKs on-device and installs them through Android's normal installer. Root/Xposed loaders are supported for compatibility, but they are not required.</p>
+        </details>
+        <details>
+          <summary>Does the manager download Discord's APK?</summary>
+          <p>Normally no — it copies the Discord already installed on your phone (base + all splits). If Discord is missing and no saved copy exists, it downloads the pinned official parts and verifies their SHA-256 hashes. Pikacord never hosts or redistributes Discord's APK.</p>
+        </details>
+        <details>
+          <summary>Will I lose my chats or settings?</summary>
+          <p>Chats live on Discord's servers, so they are not lost. Uninstalling the official app clears its local data and login on this phone, and local app settings start fresh.</p>
+        </details>
+        <details>
+          <summary>Is Pikacord affiliated with Discord, Bunny or Nintendo?</summary>
+          <p>No. Pikacord is not affiliated with or endorsed by Discord, Pyoncord/the Bunny team, or Nintendo / The Pokémon Company. The Pikacord icon is an original rabbit-with-a-bolt mascot.</p>
+        </details>
+        <details>
+          <summary>Where can I get help?</summary>
+          <p>Join the <a href="https://discord.gg/JbJjgkMjEF" rel="noopener">Pikacord support server</a> for install help, plugin issues and build announcements. Bug reports and feature requests are also welcome on <a href="https://github.com/Kaiso-666/Pikacord/issues" rel="noopener">GitHub</a>.</p>
+        </details>
+        <details>
+          <summary>What license is it under?</summary>
+          <p>BSD-3-Clause. Pikacord keeps the original copyright notices of Team Vendetta (2023) and pylixonly (2024) and adds its own (2026). Source and license are in the <a href="https://github.com/Kaiso-666/Pikacord" rel="noopener">GitHub repository</a>.</p>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <div class="footer-brand">
+        <img src="assets/icon.png" alt="" width="32" height="32">
+        <div>
+          <strong>Pikacord</strong>
+          <span>Community Discord mod for Android</span>
+        </div>
+      </div>
+      <nav class="footer-links" aria-label="Project links">
+        <a href="https://github.com/Kaiso-666/Pikacord" rel="noopener">Pikacord source</a>
+        <a href="https://github.com/Kaiso-666/PikacordManager" rel="noopener">Manager source</a>
+        <a href="https://github.com/Kaiso-666/PikacordManager/releases" rel="noopener">Releases</a>
+        <a href="https://discord.gg/JbJjgkMjEF" rel="noopener">Support server</a>
+        <a href="https://github.com/Kaiso-666/Pikacord/blob/main/LICENSE" rel="noopener">License</a>
+      </nav>
+      <p class="footer-note">Not affiliated with Discord Inc., Pyoncord / the Bunny team, or Nintendo / The Pokémon Company. “Discord” is a trademark of Discord Inc.</p>
+    </div>
+  </footer>
+
+  <script src="site.js"></script>
+</body>
+</html>
