@@ -48,8 +48,13 @@ async function initializePikacord() {
         // Make 'freeze' and 'seal' do nothing
         Object.freeze = Object.seal = Object;
 
+        log("Pikacord: initMetroCache starting");
         await require("@metro/internals/caches").initMetroCache();
+        log("Pikacord: initMetroCache done");
+
+        log("Pikacord: core init starting");
         await require(".").default();
+        log("Pikacord: core init done");
     } catch (e) {
         const detail = formatFailure(e);
         log("Failed to load Pikacord:\n" + detail);
