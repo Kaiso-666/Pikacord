@@ -1,9 +1,27 @@
 import { ApplicationCommand, ApplicationCommandInputType, ApplicationCommandType, BunnyApplicationCommand } from "@lib/api/commands/types";
 import { after, instead } from "@lib/api/patcher";
+import { bootLog } from "@lib/utils/bootLog";
 import { logger } from "@lib/utils/logger";
 import { commands as commandsModule, messageUtil } from "@metro/common";
 
 let commands: ApplicationCommand[] = [];
+
+function describeError(e: any): string {
+    if (e instanceof Error) {
+        const cause = (e as any).cause;
+        return `${e.stack ?? e.message}${cause ? `\nCaused by: ${cause instanceof Error ? cause.stack ?? cause.message : String(cause)}` : ""}`;
+    }
+    return String(e);
+}
+
+/**
+ * Sends a command result to a channel. Newer Discord requires a nonce in the 4th
+ * argument of sendMessage or the message is silently dropped.
+ * @internal
+ */
+export function sendCommandResult(channelId: string, result: any) {
+    (messageUtil as any).sendMessage(channelId, result, void 0, { nonce: `${Date.now()}` });
+}
 
 /**
  * @internal
@@ -64,14 +82,27 @@ export function registerCommand(command: BunnyApplicationCommand): () => void {
     }
 
     instead("execute", command, (args, orig) => {
-        Promise.resolve(
-            orig.apply(command, args)
-        ).then(ret => {
+        let result: any;
+        try {
+            result = orig.apply(command, args);
+        } catch (err) {
+            logger.error("Failed to execute command", err);
+            bootLog(`Pikacord: command '${command.name}' threw:`, describeError(err));
+            return;
+        }
+
+        Promise.resolve(result).then(ret => {
             if (ret && typeof ret === "object") {
-                messageUtil.sendMessage(args[1].channel.id, ret);
+                try {
+                    sendCommandResult(args[1].channel.id, ret);
+                } catch (err) {
+                    logger.error("Failed to send command result", err);
+                    bootLog(`Pikacord: command '${command.name}' failed to send its result:`, describeError(err));
+                }
             }
         }).catch(err => {
             logger.error("Failed to execute command", err);
+            bootLog(`Pikacord: command '${command.name}' failed:`, describeError(err));
         });
     });
 

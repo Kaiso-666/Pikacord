@@ -16,6 +16,50 @@ const blacklistedIds = new Set<number>();
 const noopHandler = () => undefined;
 const functionToString = Function.prototype.toString;
 
+const patchedMessageSenders = new WeakSet<Function>();
+
+// Discord 2025+ silently drops messages sent from mods that don't carry a `nonce`
+// in sendMessage's 4th argument. Old plugins and slash-command handlers call
+// sendMessage(channelId, message) with 2/3 arguments, so fill the nonce in.
+function patchMessageSender(target: any) {
+    if (!target || typeof target.sendMessage !== "function") return;
+    const original = target.sendMessage;
+    if (patchedMessageSenders.has(original)) return;
+
+    // Only touch Discord's message-sending module (has companion message actions),
+    // not any unrelated module that happens to export a sendMessage function.
+    const looksLikeMessageSender = typeof target.receiveMessage === "function"
+        || typeof target.sendBotMessage === "function"
+        || typeof target.sendClydeError === "function"
+        || typeof target.sendMessageWithEmbeds === "function"
+        || typeof target.closeChannel === "function";
+    if (!looksLikeMessageSender) return;
+
+    const patched = function (this: any, ...args: any[]) {
+        const extra = args[3];
+        if (args.length < 4 || extra == null || typeof extra !== "object" || extra.nonce == null) {
+            args[3] = {
+                ...(typeof extra === "object" && extra ? extra : null),
+                nonce: `${Date.now()}${Math.floor(Math.random() * 1e6)}`,
+            };
+        }
+        return original.apply(this, args);
+    };
+
+    try {
+        const desc = Object.getOwnPropertyDescriptor(target, "sendMessage");
+        if (desc && !desc.writable && !desc.set) return;
+        target.sendMessage = patched;
+        if (target.sendMessage === patched) patchedMessageSenders.add(patched);
+    } catch { /* module exports can be frozen */ }
+}
+
+function patchMessageSenderExports(moduleExports: any) {
+    if (!moduleExports || (typeof moduleExports !== "object" && typeof moduleExports !== "function")) return;
+    patchMessageSender(moduleExports);
+    if (moduleExports.default && moduleExports.default !== moduleExports) patchMessageSender(moduleExports.default);
+}
+
 let patchedInspectSource = false;
 let patchedImportTracker = false;
 let patchedNativeComponentRegistry = false;
@@ -82,6 +126,7 @@ function isBadExports(exports: any) {
 
 function onModuleRequire(moduleExports: any, id: Metro.ModuleID) {
     indexExportsFlags(id, moduleExports);
+    patchMessageSenderExports(moduleExports);
 
     // Temporary
     moduleExports.initSentry &&= () => undefined;

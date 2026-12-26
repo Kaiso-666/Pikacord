@@ -22,8 +22,10 @@ type AfterFn = PatchFn<(args: any[], ret: any) => unknown>;
 
 function create(fn: Function) {
     function patchFn(this: any, ...args: any[]) {
-        if (_patcherDelaySymbol in args[1]) {
-            const delayCallback: DelayCallback = args[1][_patcherDelaySymbol];
+        const target = args[1];
+        const isObject = target != null && (typeof target === "object" || typeof target === "function");
+        if (isObject && typeof (target as any)[_patcherDelaySymbol] === "function") {
+            const delayCallback: DelayCallback = (target as any)[_patcherDelaySymbol];
 
             let cancel = false;
             let unpatch = () => cancel = true;
@@ -37,12 +39,16 @@ function create(fn: Function) {
             return () => unpatch();
         }
 
+        if (!isObject) throw new Error(`Cannot patch '${args[0]}': target is ${target}`);
+
         return fn.apply(this, args);
     }
 
     function promisePatchFn(this: any, ...args: [any, Thenable, ...any]) {
         const thenable = args[1];
-        if (!thenable || !("then" in thenable)) throw new Error("target is not a then-able object");
+        if (thenable == null || (typeof thenable !== "object" && typeof thenable !== "function") || !("then" in thenable)) {
+            throw new Error("target is not a then-able object");
+        }
 
         let cancel = false;
         let unpatch = () => cancel = true;

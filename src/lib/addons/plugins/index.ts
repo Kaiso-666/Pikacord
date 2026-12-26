@@ -2,11 +2,20 @@ import { getCorePlugins } from "@core/plugins";
 import { readFile, removeFile, writeFile } from "@lib/api/native/fs";
 import { awaitStorage, createStorage, getPreloadedStorage, preloadStorageIfExists, purgeStorage, updateStorage } from "@lib/api/storage";
 import { safeFetch } from "@lib/utils";
+import { bootLog } from "@lib/utils/bootLog";
 import { OFFICIAL_PLUGINS_REPO_URL } from "@lib/utils/constants";
 import { semver } from "@metro/common";
 
 import { createBunnyPluginApi } from "./api";
 import * as t from "./types";
+
+function describeError(e: any): string {
+    if (e instanceof Error) {
+        const cause = (e as any).cause;
+        return `${e.stack ?? e.message}${cause ? `\nCaused by: ${cause instanceof Error ? cause.stack ?? cause.message : String(cause)}` : ""}`;
+    }
+    return String(e);
+}
 
 type PluginInstantiator = (
     bunny: t.BunnyPluginObject,
@@ -219,7 +228,10 @@ export async function deleteRepository(repoUrl: string) {
 export async function enablePlugin(id: string, start: boolean) {
     assert(isPluginInstalled(id), id, "enable a non-installed plugin");
 
-    if (start) await startPlugin(id);
+    if (start) {
+        await startPlugin(id);
+        bootLog(`Pikacord: enabled bunny plugin ${id}`);
+    }
     pluginSettings[id]!.enabled = true;
 }
 
@@ -232,6 +244,7 @@ export function disablePlugin(id: string) {
 
     pluginInstances.has(id) && stopPlugin(id);
     pluginSettings[id]!.enabled = false;
+    bootLog(`Pikacord: disabled bunny plugin ${id}`);
 }
 
 /**
@@ -250,7 +263,15 @@ export async function installPlugin(id: string, start: boolean) {
     await updateAndWritePlugin(manifest.parentRepository, id, true);
 
     pluginSettings[id] = { enabled: true };
-    if (start) startPlugin(id);
+    if (start) {
+        try {
+            await startPlugin(id);
+        } catch (e) {
+            bootLog(`Pikacord: installed bunny plugin ${id} but failed to start it:`, describeError(e));
+            throw e;
+        }
+    }
+    bootLog(`Pikacord: installed bunny plugin ${id}`);
 }
 
 /**
@@ -297,6 +318,7 @@ export async function startPlugin(id: string, { throwIfDisabled = false, disable
                 `bunny-plugin/${id}-${manifest.version}`
             ) as PluginInstantiator;
         } catch (error) {
+            bootLog(`Pikacord: bunny plugin ${id} failed to parse:`, describeError(error));
             throw new Error("An error occured while parsing plugin's code, possibly a syntax error?", { cause: error });
         }
 
@@ -314,6 +336,7 @@ export async function startPlugin(id: string, { throwIfDisabled = false, disable
             apiObjects.set(id, api);
             pluginInstances.set(id, pluginInstance);
         } catch (error) {
+            bootLog(`Pikacord: bunny plugin ${id} failed to instantiate:`, describeError(error));
             throw new Error("An error occured while instantiating plugin's code", { cause: error });
         }
     } else {
@@ -323,11 +346,15 @@ export async function startPlugin(id: string, { throwIfDisabled = false, disable
     }
 
     // Stage three (of external plugins), start the plugin
+    let startResult: any;
     try {
-        pluginInstance.start?.();
+        startResult = pluginInstance.start?.();
+        if (startResult && typeof startResult.then === "function") await startResult;
         pluginSettings[id]!.enabled = true;
+        bootLog(`Pikacord: started bunny plugin ${id}`);
     } catch (error) {
         disableWhenThrown && disablePlugin(id);
+        bootLog(`Pikacord: bunny plugin ${id} failed to start:`, describeError(error));
         throw new Error("An error occured while starting the plugin", { cause: error });
     }
 }
@@ -412,16 +439,23 @@ export async function updatePlugins() {
     }
 }
 
+let pluginsInitInFlight: Promise<void> | null = null;
+
 /**
  * @internal
  */
 export async function initPlugins() {
-    await awaitStorage(pluginRepositories, pluginSettings);
+    if (pluginsInitInFlight) return pluginsInitInFlight;
 
-    // Now, start all enabled plugins...
-    await Promise.allSettled([...registeredPlugins.keys()].map(async id => {
-        if (isPluginEnabled(id)) {
+    pluginsInitInFlight = (async () => {
+        await awaitStorage(pluginRepositories, pluginSettings);
+
+        // Now, start all enabled plugins that aren't already running...
+        await Promise.allSettled([...registeredPlugins.keys()].map(async id => {
+            if (!isPluginEnabled(id) || pluginInstances.has(id)) return;
             await startPlugin(id);
-        }
-    }));
+        }));
+    })().finally(() => { pluginsInitInFlight = null; });
+
+    return pluginsInitInFlight;
 }

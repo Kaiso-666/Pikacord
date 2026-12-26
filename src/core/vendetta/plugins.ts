@@ -3,13 +3,22 @@ import { Author } from "@lib/addons/types";
 import { settings } from "@lib/api/settings";
 import { safeFetch } from "@lib/utils";
 import { BUNNY_PROXY_PREFIX, VD_PROXY_PREFIX } from "@lib/utils/constants";
-import { logger,LoggerClass } from "@lib/utils/logger";
+import { bootLog } from "@lib/utils/bootLog";
+import { logger, LoggerClass } from "@lib/utils/logger";
 
 type EvaledPlugin = {
-    onLoad?(): void;
-    onUnload(): void;
+    onLoad?(): Promise<void> | void;
+    onUnload(): Promise<void> | void;
     settings: React.ComponentType<unknown>;
 };
+
+function describeError(e: any): string {
+    if (e instanceof Error) {
+        const cause = (e as any).cause;
+        return `${e.stack ?? e.message}${cause ? `\nCaused by: ${cause instanceof Error ? cause.stack ?? cause.message : String(cause)}` : ""}`;
+    }
+    return String(e);
+}
 
 // See https://github.com/vendetta-mod/polymanifest
 interface PluginManifest {
@@ -55,8 +64,9 @@ export const VdPluginManager = {
 
         try {
             pluginManifest = await (await this.pluginFetch(id + "manifest.json")).json();
-        } catch {
-            throw new Error(`Failed to fetch manifest for ${id}`);
+        } catch (e: any) {
+            logger.error(`Failed to fetch manifest for ${id}`, e);
+            throw new Error(`Failed to fetch manifest for ${id}\n${e?.stack ?? e}`, { cause: e });
         }
 
         let pluginJs: string | undefined;
@@ -83,7 +93,15 @@ export const VdPluginManager = {
         if (!id.endsWith("/")) id += "/";
         if (typeof id !== "string" || id in plugins) throw new Error("Plugin already installed");
         await this.fetchPlugin(id);
-        if (enabled) await this.startPlugin(id);
+        if (enabled) {
+            try {
+                await this.startPlugin(id);
+            } catch (e) {
+                bootLog(`Pikacord: vendetta plugin ${id} failed to start:`, describeError(e));
+                throw e;
+            }
+        }
+        bootLog(`Pikacord: installed vendetta plugin ${id}`);
     },
 
     /**
@@ -116,20 +134,24 @@ export const VdPluginManager = {
             if (!settings.safeMode?.enabled) {
                 const pluginRet: EvaledPlugin = await this.evalPlugin(plugin);
                 pluginInstance[id] = pluginRet;
-                pluginRet.onLoad?.();
+                await pluginRet.onLoad?.();
             }
             plugin.enabled = true;
+            bootLog(`Pikacord: started vendetta plugin ${plugin.id}`);
         } catch (e) {
             logger.error(`Plugin ${plugin.id} errored whilst loading, and will be unloaded`, e);
+            bootLog(`Pikacord: vendetta plugin ${plugin.id} errored whilst loading:`, describeError(e));
 
             try {
-                pluginInstance[plugin.id]?.onUnload?.();
+                await pluginInstance[plugin.id]?.onUnload?.();
             } catch (e2) {
                 logger.error(`Plugin ${plugin.id} errored whilst unloading`, e2);
+                bootLog(`Pikacord: vendetta plugin ${plugin.id} errored whilst unloading:`, describeError(e2));
             }
 
             delete pluginInstance[id];
             plugin.enabled = false;
+            throw e;
         }
     },
 
@@ -169,9 +191,15 @@ export const VdPluginManager = {
 
         if (!settings.safeMode?.enabled) {
             // Loop over any plugin that is enabled, update it if allowed, then start it.
-            await Promise.allSettled(allIds.filter(pl => plugins[pl].enabled).map(async pl => (plugins[pl].update && await this.fetchPlugin(pl).catch((e: Error) => logger.error(e.message)), await this.startPlugin(pl))));
+            const results = await Promise.allSettled(allIds.filter(pl => plugins[pl].enabled).map(async pl => {
+                if (plugins[pl].update) await this.fetchPlugin(pl).catch((e: Error) => logger.error(e.message));
+                await this.startPlugin(pl);
+            }));
+            // startPlugin already logs failures to pikacord.log before throwing.
+            void results;
+
             // Wait for the above to finish, then update all disabled plugins that are allowed to.
-            allIds.filter(pl => !plugins[pl].enabled && plugins[pl].update).forEach(pl => this.fetchPlugin(pl));
+            allIds.filter(pl => !plugins[pl].enabled && plugins[pl].update).forEach(pl => this.fetchPlugin(pl).catch(() => {}));
         }
 
         return () => this.stopAllPlugins();

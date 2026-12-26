@@ -1,7 +1,9 @@
 import { PikacordIcon } from "@core/ui/settings";
 import { disablePlugin, enablePlugin, getPluginSettingsComponent, isPluginEnabled, pluginSettings } from "@lib/addons/plugins";
 import { BunnyPluginManifest } from "@lib/addons/plugins/types";
+import { findAssetId } from "@lib/api/assets";
 import { useObservable } from "@lib/api/storage";
+import { showToast } from "@lib/ui/toasts";
 
 import { UnifiedPluginModel } from ".";
 
@@ -23,14 +25,14 @@ export default function unifyBunnyPlugin(manifest: BunnyPluginManifest): Unified
         usePluginState() {
             useObservable([pluginSettings]);
         },
-        toggle(start: boolean) {
+        async toggle(start: boolean) {
             try {
                 start
-                    ? enablePlugin(manifest.id, true)
+                    ? await enablePlugin(manifest.id, true)
                     : disablePlugin(manifest.id);
-            } catch (e) {
-                console.error(e);
-                // showToast("Failed to toggle plugin " + e, findAssetId("Small"));
+            } catch (e: any) {
+                console.error(`Failed to toggle (${start ? "enable" : "disable"}) plugin`, e);
+                showToast(`Failed to toggle plugin: ${e?.message ?? e}`, findAssetId("XSmallIcon"));
             }
         },
         resolveSheetComponent() {

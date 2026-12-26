@@ -28,7 +28,7 @@ export default () => <ApplicationCommand>{
         if (ephemeral?.value) {
             messageUtil.sendBotMessage(ctx.channel.id, content);
         } else {
-            messageUtil.sendMessage(ctx.channel.id, { content });
+            messageUtil.sendMessage(ctx.channel.id, { content }, void 0, { nonce: `${Date.now()}` });
         }
     }
 };
