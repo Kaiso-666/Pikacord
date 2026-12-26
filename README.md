@@ -8,7 +8,19 @@ A community fork of [Bunny](https://github.com/bunny-mod/Bunny), a mod for Disco
 
 ## Installing
 
-Pikacord runs inside any Bunny-compatible loader with custom URL support (these loaders are separate upstream projects, listed for compatibility only):
+### Android — standalone app, no root (recommended)
+
+Download [**Pikacord Manager**](https://github.com/Kaiso-666/PikacordManager/releases/latest/download/pikacord-manager.apk)
+(the manager is a separate app, [Kaiso-666/PikacordManager](https://github.com/Kaiso-666/PikacordManager)).
+Allow "Install unknown apps" for it, tap **Install Pikacord** and confirm the system prompt.
+The manager downloads the pinned official Discord 358.15 APKs, patches them on-device
+(package `app.pikacord`, Pikacord loader + Hermes bundle), signs them and installs Pikacord
+next to the untouched Discord app. It never redistributes Discord's APK; every part is
+verified against SHA-256 hashes pinned in the manifest.
+
+### Inside a Bunny-compatible loader (custom URL)
+
+Pikacord also runs inside any Bunny-compatible loader with custom URL support (separate upstream projects, listed for compatibility only):
 
 - **Android, root** with Xposed — [BunnyXposed](https://github.com/pyoncord/BunnyXposed/releases/latest)
 - **Android, non-root** — [BunnyManager](https://github.com/pyoncord/BunnyManager/releases/latest)
