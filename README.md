@@ -25,7 +25,7 @@ https://raw.githubusercontent.com/Kaiso-666/Pikacord/builds/pikacord.js
 Setup, once:
 
 1. In Discord, go to Settings → General and enable Developer Settings.
-2. In the loader config, enable `Load from custom url` and paste the URL above into the `Pikacord URL` field.
+2. In the loader config, enable `Load from custom url` and paste the URL above into the loader's URL field (the Bunny loaders label it `Bunny URL`).
 3. Restart Discord. The loader downloads `pikacord.js` from the `builds` branch instead of the old upstream URL.
 
 ## Building
