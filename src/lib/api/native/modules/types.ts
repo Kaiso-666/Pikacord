@@ -86,4 +86,22 @@ export namespace RNModules {
          */
         DocumentsDirPath: string;
     }
+
+    export interface ClientInfoModule {
+        getConstants(): {
+            SentryAlphaBetaDsn: string
+            SentryStaffDsn: string
+            SentryDsn: string
+            DeviceVendorID: string
+            Manifest: string
+            /** Version code, e.g. `358015` for 358.15 (stable) */
+            Build: string
+            /** Version string, e.g. `358.15` */
+            Version: string
+            ReleaseChannel: string
+            OTABuild: string
+            /** Installed client identifier: package name on Android, bundle ID on iOS */
+            Identifier: string
+        }
+    }
 }

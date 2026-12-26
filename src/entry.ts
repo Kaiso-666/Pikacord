@@ -1,7 +1,8 @@
+import type { Metro } from "@metro/types";
 import { version } from "bunny-build-info";
 const { instead } = require("spitroast");
 
-// @ts-ignore - shut up fr
+// @ts-ignore - window is defined later in the bundle, so we assign it early
 globalThis.window = globalThis;
 
 async function initializePikacord() {
@@ -12,57 +13,121 @@ async function initializePikacord() {
         await require("@metro/internals/caches").initMetroCache();
         await require(".").default();
     } catch (e) {
-        const { ClientInfoManager } = require("@lib/api/native/modules");
         const stack = e instanceof Error ? e.stack : undefined;
+        const detail = stack ?? e?.toString?.() ?? String(e);
 
-        console.log(stack ?? e?.toString?.() ?? e);
-        alert([
-            "Failed to load Pikacord!\n",
-            `Build Number: ${ClientInfoManager.Build}`,
-            `Pikacord: ${version}`,
-            stack || e?.toString?.(),
-        ].join("\n"));
+        console.log(detail);
+        // Reporting must never throw: this runs before the host app is fully initialized.
+        try {
+            const { NativeClientInfoModule } = require("@lib/api/native/modules");
+            const build = NativeClientInfoModule?.getConstants?.().Build ?? "unknown";
+            const text = [
+                "Failed to load Pikacord!\n",
+                `Build Number: ${build}`,
+                `Pikacord: ${version}`,
+                detail,
+            ].join("\n");
+            if (typeof alert === "function") alert(text);
+        } catch (reportError) {
+            console.log("Pikacord: could not report the failure:", reportError);
+        }
     }
 }
 
-// @ts-ignore
-if (typeof globalThis.__r !== "undefined") {
-    initializePikacord();
-} else {
-    // We hold calls from the native side
-    function onceIndexRequired(originalRequire: any) {
-        const batchedBridge = window.__fbBatchedBridge;
+if (typeof window.__r === "undefined") {
+    // Used for storing the current require function for the global.__r getter defined below
+    var _requireFunc: any;
 
-        const callQueue = new Array<any>;
-        const unpatchHook = instead("callFunctionReturnFlushedQueue", batchedBridge, (args: any, orig: any) => {
-            if (args[0] === "AppRegistry" || !batchedBridge.getCallableModule(args[0])) {
-                callQueue.push(args);
-                return batchedBridge.flushedQueue();
+    // Calls from the native side are deferred until index.ts(x) is loaded: Pikacord's
+    // initialization is asynchronous, so the host index module is started afterwards.
+    interface DeferredQueue {
+        object: any;
+        method: string;
+        resume?: (queue: DeferredQueue) => void;
+        args: any[];
+    }
+
+    const deferredCalls: Array<DeferredQueue> = [];
+    const unpatches: Array<() => void> = [];
+
+    const deferMethodExecution = (
+        object: any,
+        method: string,
+        condition?: (...args: any[]) => boolean,
+        resume?: (queue: DeferredQueue) => void,
+        returnWith?: (queue: DeferredQueue) => any
+    ) => {
+        const restore = instead(method, object, function (this: any, args: any[], original: any) {
+            if (!condition || condition(...args)) {
+                const queue: DeferredQueue = { object, method, args, resume };
+                deferredCalls.push(queue);
+                return returnWith ? returnWith(queue) : undefined;
             }
 
-            return orig.apply(batchedBridge, args);
+            // If the condition is not met, we execute the original method immediately
+            return original.apply(this, args);
         });
+
+        unpatches.push(restore);
+    };
+
+    const resumeDeferred = () => {
+        for (const queue of deferredCalls) {
+            const { object, method, args, resume } = queue;
+
+            if (resume) {
+                resume(queue);
+            } else {
+                object[method](...args);
+            }
+        }
+
+        deferredCalls.length = 0;
+    };
+
+    const onceIndexRequired = (originalRequire: Metro.RequireFn) => {
+        // Old architecture: hold native calls from the legacy bridge
+        if (window.__fbBatchedBridge) {
+            const batchedBridge = window.__fbBatchedBridge;
+            deferMethodExecution(
+                batchedBridge,
+                "callFunctionReturnFlushedQueue",
+                // AppRegistry is not registered yet (started later), and neither are other
+                // unregistered modules, so only pass through calls for registered ones.
+                (...args) => args[0] === "AppRegistry" || !batchedBridge.getCallableModule(args[0]),
+                ({ args }) => {
+                    if (batchedBridge.getCallableModule(args[0])) {
+                        batchedBridge.__callFunction(...args);
+                    }
+                },
+                () => batchedBridge.flushedQueue()
+            );
+        }
+
+        // New Architecture (bridgeless): native code starts the app through RN$AppRegistry
+        if (window.RN$AppRegistry) {
+            deferMethodExecution(window.RN$AppRegistry, "runApplication");
+        }
 
         const startDiscord = async () => {
             await initializePikacord();
-            unpatchHook();
-            originalRequire(0);
 
-            callQueue.forEach(arg =>
-                batchedBridge.getCallableModule(arg[0])
-                && batchedBridge.__callFunction(...arg));
+            for (const unpatch of unpatches) unpatch();
+            unpatches.length = 0;
+
+            originalRequire(0);
+            resumeDeferred();
         };
 
         startDiscord();
-    }
-
-    var _requireFunc: any; // We can't set properties to 'this' during __r set for some reason
+    };
 
     Object.defineProperties(globalThis, {
         __r: {
             configurable: true,
             get: () => _requireFunc,
             set(v) {
+                // _requireFunc is required here, because using 'this' here errors for some unknown reason
                 _requireFunc = function patchedRequire(a: number) {
                     // Initializing index.ts(x)
                     if (a === 0) {
@@ -89,4 +154,7 @@ if (typeof globalThis.__r !== "undefined") {
             set(v) { this.value = v; }
         }
     });
+} else {
+    // Too late to hook __r (late injection): host modules are already registered
+    initializePikacord();
 }

@@ -1,0 +1,89 @@
+# NOTES — Pikacord (fork of bunny-mod/Bunny)
+
+GOAL: Pikacord — maintained Discord mobile mod forked from archived Bunny (BSD-3-Clause), non-root via manager APK from Releases, target latest Discord 358.15-ish.
+NEXT: collect 3 NVIDIA subagent outputs (manager scaffold, loader design, bundle compat) → integrate, push PikacordManager, verify CI. Plan: docs/PLAN.md.
+
+## Direction decision (2026-12-26)
+- Latest Discord stable ~358.15 (Dec 2026); Bunny lineage only reached ~330 (Kettu), 351 (Revenge bundle, BSD-3, stopped Oct 2026); Valenced (GPL-3.0) is only 358.x-active mod → we do NOT copy it; we write original loader/patcher.
+- "Manager pathway": manager APK in PikacordManager Releases (non-root); manager downloads official Discord APK, patches on-device (package rename, loader inject, sign), installs alongside official. We never host Discord APK. User's "every code original" = no copied GPL/OSL code; MIT/Apache/BSD libs + our BSD-3 lineage allowed.
+- New repo created: Kaiso-666/PikacordManager (public, empty).
+- Subagents launched (NVIDIA): A kimi-k3.1-pro → manager scaffold in ~/PikacordManager; B step-5-preview → docs/loader-design.md; C glm-5.3-flash → docs/bundle-compat.md.
+- Subagent results (all done): A's scaffold was broken (invalid XML/Kotlin, wrong actions) → parent rewrote PikacordManager cleanly (commit 0da5ea3), CI builds debug APK (run 51892422929, artifact 4.4MB). B's loader doc was wrong on key points → parent rewrote docs/loader-design.md v2. C's docs/bundle-compat.md is usable; all 7 Revenge SHAs verified real via API (incl. 7dd7ddc "toast and settings crashes on Discord 351").
+- Plugin-compat requirement (operator): Vendetta plugins must keep working (vd-plugins.github.io/proxy/plugins.json, window.vendetta API, proxy rewrite, bunny+vendetta manifests). Added to PLAN.md #6; C added a section to bundle-compat.
+
+## E1/E2 Discord 358.15 facts (inspect workflows in PikacordManager)
+- Tracker: https://tracker.vendetta.rocks (or proxy.vd.ushie.dev) `/tracker/download/<versionCode>/<part>`, GET only, 302 → play.googleapis.com by-token. versionCode = `<major><typeOrdinal: 0 stable/1 beta/2 alpha><minor 2 digits>` → 358.15 Stable = 358015. Parts: base, config.en, config.xxhdpi, config.{arm64_v8a,armeabi_v7a,x86,x86_64}.
+- E1 run 51893061106 (facts artifact): base 71.7MB; arm64 157MB; armeabi_v7a 116MB; x86 61MB; x86_64 190MB; xxhdpi 6.5MB; en 45KB. compileSdk/targetSdk 36. app id com.discord. label Discord. application class `com.discord.MainApplication`; appComponentFactory `com.discord.phoenix_launch.FatClientComponentFactory`; `libdiscord_version 90.0.44-opensles_player`; extractNativeLibs=false; 4 dex (classes.dex 11MB, 2: 61KB, 3: 9MB, 4: 376KB). assets/index.android.bundle = HBC, 37.8MB, magic c61fbc03. Native libs include libNitroModules.so, libapp.so, libappmodules.so, libdiscord.so, libcrash-reporting.so, libc++_shared.so, libapng-drawable.so, libandroidx.graphics.path.so, libdiscord_markdown_jni.so (x86), libapp.so absent in x86? (list shows arm has libapp.so; x86 list had libapp.so? no → check).
+- grep for com.facebook.react.bridge.CatalystInstanceImpl / JSBundleLoader / ReactInstanceManager / HermesExecutor in dex: NOT FOUND in 358.15 (E1). E2 run 51893818172 inspects full class list keywords/MainApplication/launcher → read artifact discord-deep-358015.
+
+## State
+- Repo: https://github.com/Kaiso-666/Pikacord (public fork of bunny-mod/Bunny; renamed from Kaiso-666/Bunny, old URLs redirect). Local: ~/Pikacord, origin = .../Pikacord.git, upstream = bunny-mod/Bunny.
+- `gh repo set-default Kaiso-666/Pikacord`. Git identity repo-local: Kaiso-666 <105555575+Kaiso-666@users.noreply.github.com>.
+- No local builds/node_modules (removed on request). All builds on GitHub Actions. pnpm not installed locally.
+- Push-triggered runs now fire (fork gate resolved). Total 5 runs: dispatches + push runs (last push runs cancelled by concurrency, normal).
+
+## CI — .github/workflows/build.yml
+- Triggers: push to main (ignores **/*.md), PR to main (build only), workflow_dispatch. concurrency: `build-${{ github.ref }}`, cancel-in-progress (dispatch + push on main cancel each other).
+- ubuntu-latest, pnpm 9, node 22; actions checkout@v7, pnpm/action-setup@v6, setup-node@v7, upload-artifact@v7.
+- `pnpm build --release-branch=$BRANCH --build-minify` → `dist/pikacord.js` (~410 KB) + `dist/pikacord.min.js` (~158 KB).
+- Artifact `build-<branch>-<sha>`; publish force-pushes dist/* to orphan branch `builds`.
+- Loader URL: https://raw.githubusercontent.com/Kaiso-666/Pikacord/builds/pikacord.js (jsdelivr: https://cdn.jsdelivr.net/gh/Kaiso-666/Pikacord@builds/pikacord.js).
+- Verified run 51889466429 (main @14f792d): success, builds branch = pikacord.js + pikacord.min.js, bundle has Pikacord strings only.
+
+## Rebrand mapping (Bunny -> Pikacord), commit 14f792d
+- Visible: settings section title, panel/tabs route titles, logger prefix, entry error/alert, /debug text, ErrorBoundaryScreen text, "Pikacord's Repository" label, "Load Pikacord without loading add-ons", i18n values (keys BUNNY*/BUNNY_URL unchanged), package.json name/author, README, issue templates, constants GITHUB = repo URL.
+- Output: dist/pikacord.js, sourceURL=pikacord, serve label/URL.
+- Icon: user-supplied assets/icon.png (512, yellow bg, white running rabbit + lightning-bolt tail) is the master; `python3 scripts/icons/pikacord.py` (PIL LANCZOS) derives 64px src/assets/icons/pikacord.png; old pyoncord.png deleted. pycache gitignored.
+- Removed: .github/FUNDING.yml (upstream author), upstream Discord row in General settings + DISCORD_SERVER const, crowdin.yml, upstream build.yml.
+- LICENSE: original 2 copyright lines kept, added `Copyright (c) 2026, Kaiso-666`.
+- INTENTIONALLY KEPT internal (loader/plugin compat, not visible brand): `window.bunny` API + `bunny-build-info` const, `Symbol.for("bunny.*")`, plugin ids `bunny.quickinstall`/`bunny.badges`, alert key `BunnyErrorDetailsActionSheet`, TS names (BunnyPluginManifest, updateBunnyColor, …), storage paths `pyoncord/` (fs prefix, loader.json, current-theme.json), `__pyoncord_rdt`, filenames models/bunny.ts.
+
+## Open follow-ups (upstream deps still hard-coded)
+- badges plugin fetches https://raw.githubusercontent.com/pyoncord/badges/... (upstream org data).
+- OFFICIAL_PLUGINS_REPO_URL = https://bn-plugins.github.io/dist/repo.json and BUNNY_PROXY_PREFIX = https://bn-plugins.github.io/vd-proxy (third-party community infra).
+- quickinstall filters on VD_DISCORD_SERVER_ID/VD_PLUGIN(s)/THEMES channel ids.
+- Loader field label "Bunny URL" lives in the loaders (BunnyXposed/BunnyManager/BunnyTweak), not this repo.
+- README credits loaders (upstream tools) as compatibility only.
+
+## License notes (BSD-3-Clause)
+1. Keep copyright + license text in source (done, LICENSE intact).
+2. Binary distribution → notice in docs/materials shipped (README has License section; bundle has none — acceptable if shipped with README).
+3. No endorsement by original names: README disclaimer added (not affiliated with Pyoncord/Bunny team/Nintendo).
+
+## E2 facts (run 51893818172, artifact discord-deep-358015)
+- 20,394 classes; 4 dex. `com.discord.MainApplication` PUBLIC FINAL extends android.app.Application (can't subclass → wrapper/delegate or dex patch). Public ctor ()V. appComponentFactory `com.discord.phoenix_launch.FatClientComponentFactory`. Launcher alias `com.discord.main.MainDefault` → target `com.discord.main.MainActivity`. assets/build_stamp.json commit 0b2c0562.
+- RN new-arch bridgeless classes present: ReactHostImpl, ReactInstance, JSRuntimeFactory, hermes.HermesInstance, BindingsInstaller, bridge.JSBundleLoader (+Delegate), CatalystInstance (iface), DefaultReactHostDelegate, HermesExecutor. Absent: CatalystInstanceImpl, ReactInstanceManager. Nitro modules (com.margelo.nitro), leyline (wasm runtime) present. No libhermes.so (static).
+- docs/loader-design.md rewritten v2 with these facts; docs/bundle-compat.md from subagent (Revenge SHAs verified). docs/PLAN.md updated.
+
+## M2 progress (2026-12-26)
+- :axml module (PikacordManager) DONE + verified: AxmlEditor patches Discord 358.15 AndroidManifest.xml in CI (axml-test.yml, run 51895966091): package=app.pikacord, application=app.pikacord.LoaderApplication, label=Pikacord, authority app.pikacord.fat_client_host, 33 com.discord.main.MainActivity refs intact; aapt2 validates. Known warn: one bare "com.discord" string still in manifest (likely a metadata/attr value not renamed; check later).
+- Subagents (NVIDIA) launched in parallel: S1 kimi-k3.1-pro → :apkio module in ~/PikacordManager (zip rebuild+16KB align+apksig v2/v3 signing+CI test on real base+config.en); S2 step-5-preview → docs/loader-hook-research.md (python DEX parser dumps of ReactInstance/JSBundleLoader/HermesExecutor/MainApplication + hook design); S3 glm-5.3-flash → cherry-pick Revenge 0076200/7dd7ddc/d321571/f383f05 in clone ~/PikacordCompatWork branch compat/revenge-351 + docs/compat-port-log.md.
+- S3 DONE + merged to main (fast-forward to 908dd51): 7 Revenge commits cherry-picked (-x) — bba3562/0076200 (settings 306.4+ createList hook), 9a75189/7dd7ddc (toast key API + SettingHookHarness), b5e1852/d321571 (useTitle), 4d8e275/f383f05 (themes 307+, MessagesConnected), 9c83bd4/809214d (asset ids), e29b273/aabec1b (chat bg 350+), 9e95321/e4b82cb (plugin rerender). Bundle CI run 51897993406 success; builds branch = "Build 908dd51 (main)". Port log docs/compat-port-log.md. Clone ~/PikacordCompatWork left behind (can delete).
+- Still running: S1 apkio, S2 loader-hook-research.
+
+## 2026-12-26 later — M2/M3 build-out (CI-verified)
+- :axml: manifest rename verified incl. uses-permission/meta-data; semantic test (old strings remain in pool as dead data).
+- :apkio verified on real base+config.en (runs 51902848761 etc.): manifest rename, streaming ZipRebuilder (RandomAccessFile, 64KiB copy; memory flat for the 157MB ABI split), apksig v2+v3 (v1 off), zipalign -P 16 OK, apksigner OK, aapt2 badging package=app.pikacord label=Pikacord split=config.en.
+- Loader hook (verified via dexdump in CI): LoaderPatch replaces ReactInstance static accessor a(ReactInstance, AssetManager, String)V (classes3.dex) body with const-string "assets://pikacord.hbc" + invoke-direct loadJSBundleFromAssets(v1,v2,v0) + invoke-direct loadJSBundleFromAssets(v1,v2,v3) + return-void. Finds accessor by descriptor; guards that body invoke-directs loadJSBundleFromAssets. HBC asset added as assets/pikacord.hbc to base only. dexlib2 org.smali:dexlib2:2.5.2.
+- HBC: Pikacord CI compiles dist/pikacord.js with hermes-compiler@250829098.0.19 -> dist/pikacord.hbc (481668 B, bytecode v98 == Discord 358.15's bundle version 0x62). Needs --no-frozen-lockfile in CI because lockfile not regenerated locally.
+- Manifest: builds branch now has pikacord.js, pikacord.min.js, pikacord.hbc, pikacord-manifest.json (schema 1: discord parts with sha256/size from discord/pinned.json (pin-discord.yml), bundle.hbc url/size/sha256, assetUrl). discord/pinned.json committed (run 51901540590); base 71743477 B, config.arm64_v8a 157056921 B, config.en 45465, config.xxhdpi 6551226.
+- Manager app :app rewritten (build run 51903297086 OK): real ApkPatcher (4 parts + hbc, sha256 checks, PKCS12 identity in filesDir), ApkInstaller (PackageInstaller session MODE_FULL_INSTALL, FLAG_MUTABLE PendingIntent, InstallResultReceiver), MainActivity. app deps :apkio/:axml; packaging excludes BC2048KE.SF/.DSA + module-info.
+- Subagent outputs were low quality again (S4 broken ESM scripts/YAML; S5 hallucinated dexlib2 API; S6 wrong imports/URLs) — all rewritten by parent; only keep facts.
+- Deleted clone dirs: PikacordHbcWork, PM-ApkioWork, PM-AppWork later.
+- Docs: docs/loader-hook-research.md (S2) is WORTHLESS (strings-based guesses, wrong descriptors) — replaced by verified notes; see loader-design v3.
+- Open risks for device test: (1) Hermes loadJSBundleFromAssets second call before Discord bundle (Valenced does same via loadScriptFromAssets), (2) native HBC version match (98 verified), (3) Play Integrity/login, (4) only config.en+xxhdpi installed, (5) manager downloads ~235 MB on arm64 (memory is streamed), (6) R8 rename of accessor — located by descriptor so OK for 358.15; guard throws if shape changes.
+
+## 2026-12-26 M5 — manager releases
+- Release signing identity generated (pure-Python RSA-2048 keygen + self-signed X.509 v3, CN=Pikacord, valid 2026-12-26..2056-12-25, cert sha256 4d283586f200ee59f797feff9f33a3dac7752b9fedd9a8ae372f9a73ed7bf530); verified with OpenSSL load_cert_chain + raw RSASSA-PKCS1-v1_5 check. Note: X.509 signature hashes full TBS TLV (not content).
+- Backup: ~/.config/pikacord/release-signing/{key.pk8,cert.pem,README.txt} (chmod 600). GitHub secrets on PikacordManager: RELEASE_KEY_PKCS8_B64, RELEASE_CERT_PEM_B64.
+- .github/workflows/release.yml: tag v* or workflow_dispatch(version) -> :app:assembleRelease (-PpikacordVersionName/-PpikacordVersionCode=run_number) -> zipalign -p 4 -> apksigner sign (--key/--cert, v2+v3 flags; on minSdk 28 output verifies as v3) -> verify + cert pin check + zipalign -P 16 -> gh release create/upload asset name pikacord-manager.apk. Release APK ~19.8 MB (unminified: BouncyCastle + apksig + dexlib2).
+- v0.1.0 published (run 51905120494): https://github.com/Kaiso-666/PikacordManager/releases/latest/download/pikacord-manager.apk resolves 200. Pikacord README leads with that link.
+- E2E patch test green (run 51904452862): all 4 parts + hbc, same cert, zipalign -P 16 BAD 0, hbc asset, dexdump hook, overall fail=0.
+- Deleted stale clones PikacordHbcWork, PM-ApkioWork, PM-AppWork.
+- Remaining: user device test; optional R8 minify of manager (size), other locales/densities.
+
+## 2026-12-26 — manager background fix + UI (v0.1.1)
+- Bug: pipeline ran in MainActivity.lifecycleScope; backgrounding froze the cached process/cancelled work → downloads stopped. Fix: InstallService foreground service (type dataSync, FOREGROUND_SERVICE/FOREGROUND_SERVICE_DATA_SYNC/POST_NOTIFICATIONS/WAKE_LOCK perms), partial wakelock (1h timeout), progress notification, confirm prompt reused as notification (tap → confirm intent PendingIntent), final success/fail notification; Pipeline StateFlow shared with activity (repeatOnLifecycle); POST_NOTIFICATIONS requested once on 33+.
+- UI redesigned (Material3 Dark, tokens in colors.xml): hero ShapeableImageView tile + Pikacord title/tagline, status card (dot + LinearProgressIndicator), 58dp yellow MaterialButton, hint, 3-step "What happens" card, footer. Contrast checked AA (muted 7.06 on surface, ink/yellow 13.5). Shape.Hero overlay 28dp, bg_dot/bg_step shapes.
+- Build run 51906732174 green; release v0.1.1 (run 51906944437) published, asset 19,808,584 B, signer cert ok; latest URL works.
+- Device test still pending (user).

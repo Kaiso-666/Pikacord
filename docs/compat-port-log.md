@@ -133,6 +133,22 @@
 
 **Behaviour**: Plugin list updates immediately after installation without manual refresh
 
+### 8. `b92d273` + `ec2809f` — fix: support New Architecture (CRITICAL for Discord 358.15)
+
+**Original**: `b92d273` "fix: support New Architecture" + `ec2809f` "fix: Restore original behavior broken by b92d273" (revenge-mod/revenge-bundle, 2025-07-21)  
+**Result**: ✅ Ported (adapted to this file layout and the Pikacord rebrand); caught during first on-device test: the manager-built app crashed on launch  
+**Why it was needed**: Discord 358.15 runs React Native's New Architecture (bridgeless). There is no `window.__fbBatchedBridge` and native modules come from `global.__turboModuleProxy` with `getConstants()`. The old pre-bundle entry called `instead("callFunctionReturnFlushedQueue", window.__fbBatchedBridge, ...)` with `undefined`, throwing an uncaught TypeError during bundle load → crash on launch. Native module constants (`NativeClientInfoModule.Build`, etc.) were also gone.
+
+**Changes**:
+- `src/entry.ts`: pre-bundle hook now guards the legacy bridge (`if (window.__fbBatchedBridge)`), defers `window.RN$AppRegistry.runApplication` on New Architecture (native starts the app through it), unpauses after `initializePikacord()` and replays deferred calls after `originalRequire(0)`. Added the `__r` already-defined branch (`initializePikacord()`). Failure reporter no longer throws: reads `NativeClientInfoModule.getConstants().Build` inside a `try`, and only calls `alert` when it is a function.
+- `src/lib/api/native/modules/index.ts`: `getNativeModule(...names)` resolves modules via `globalThis.__turboModuleProxy(name)` first, then `window.nativeModuleProxy` (defaults to `{}`).
+- `src/lib/api/native/modules/types.ts`: added `ClientInfoModule` (`getConstants()` shape).
+- `src/lib/api/debug.ts`, `src/metro/internals/caches.ts`: `NativeClientInfoModule.getConstants().Version/.Build`.
+- `scripts/build.mjs`: esbuild `define: { window: "globalThis" }`.
+- `src/global.d.ts`: `__turboModuleProxy` declaration.
+
+---
+
 ---
 
 ## Commits NOT Ported (intentionally skipped)
