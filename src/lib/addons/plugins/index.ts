@@ -1,5 +1,6 @@
 import { getCorePlugins } from "@core/plugins";
 import { readFile, removeFile, writeFile } from "@lib/api/native/fs";
+import { installLegacyNativeModuleProxy } from "@lib/api/native/modules";
 import { awaitStorage, createStorage, getPreloadedStorage, preloadStorageIfExists, purgeStorage, updateStorage } from "@lib/api/storage";
 import { safeFetch } from "@lib/utils";
 import { bootLog } from "@lib/utils/bootLog";
@@ -324,6 +325,7 @@ export async function startPlugin(id: string, { throwIfDisabled = false, disable
 
         // Stage two, load the plugin
         try {
+            installLegacyNativeModuleProxy();
             const api = createBunnyPluginApi(id);
             pluginInstance = instantiator(api.object, p => {
                 return Object.assign(p, {
