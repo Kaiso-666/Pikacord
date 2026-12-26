@@ -24,12 +24,14 @@ function log(...args: any[]) {
 // component) so they end up in pikacord.log instead of only logcat.
 if (typeof console !== "undefined" && typeof console.error === "function") {
     const nativeConsoleError = console.error.bind(console);
-    console.error = (...args: any[]) => {
+    const wrappedConsoleError = (...args: any[]) => {
         try {
             bootLog("Pikacord: console.error:", ...args);
         } catch { /* ignore */ }
         return nativeConsoleError(...args);
     };
+    (wrappedConsoleError as any).__pikacordWrapped = true;
+    console.error = wrappedConsoleError;
 }
 
 function showReport() {
@@ -165,6 +167,27 @@ if (typeof window.__r === "undefined") {
     // Post-start heartbeat + global error handler: tells a stuck JS thread
     // apart from a JS exception or native crash.
     const installPostStartProbes = () => {
+        // The console polyfill is replaced by InitializeCore while module 0 runs,
+        // so capture error/warn again here instead of trusting the early wrapper.
+        try {
+            for (const method of ["error", "warn"] as const) {
+                const current = (console as any)[method];
+                if (typeof current !== "function" || current.__pikacordWrapped) continue;
+                const wrapped = (...args: any[]) => {
+                    try {
+                        if (!String(args[0]).startsWith("Pikacord:")) {
+                            bootLog(`Pikacord: console.${method}:`, ...args);
+                        }
+                    } catch { /* ignore */ }
+                    return current.apply(console, args);
+                };
+                wrapped.__pikacordWrapped = true;
+                (console as any)[method] = wrapped;
+            }
+        } catch (e) {
+            log("Pikacord: console capture failed:", formatFailure(e));
+        }
+
         try {
             const errorUtils = (globalThis as any).ErrorUtils;
             if (errorUtils?.setGlobalHandler && typeof errorUtils.getGlobalHandler === "function") {

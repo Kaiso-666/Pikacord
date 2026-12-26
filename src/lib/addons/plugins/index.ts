@@ -360,6 +360,25 @@ export async function updateAllRepository() {
     }));
 }
 
+let pluginRefreshInFlight: Promise<unknown> | null = null;
+
+// Registers plugins known from local storage so installed plugins can start
+// without waiting for the remote repository fetch.
+async function registerLocalPlugins() {
+    const ids = new Set<string>();
+    for (const repoUrl in pluginRepositories) {
+        for (const id in pluginRepositories[repoUrl]) ids.add(id);
+    }
+
+    await Promise.all([...ids].map(id => preloadStorageIfExists(`plugins/manifests/${id}.json`).catch(() => null)));
+
+    for (const id of ids) {
+        if (corePluginInstances.has(id) || registeredPlugins.has(id)) continue;
+        const manifest = getPreloadedStorage<t.BunnyPluginManifest>(`plugins/manifests/${id}.json`);
+        if (manifest !== undefined) registeredPlugins.set(id, manifest);
+    }
+}
+
 export async function updatePlugins() {
     await awaitStorage(pluginRepositories, pluginSettings);
 
@@ -380,7 +399,17 @@ export async function updatePlugins() {
         corePluginInstances.set(id, instance);
     }
 
-    await updateAllRepository();
+    await registerLocalPlugins();
+
+    // The repository fetch can hang for seconds on a slow network; never hold
+    // Discord's startup on it. Newly discovered plugins are started when it lands.
+    if (!pluginRefreshInFlight) {
+        pluginRefreshInFlight = updateAllRepository()
+            .catch(e => console.error("Pikacord: plugin repository update failed", e))
+            .then(() => initPlugins())
+            .catch(e => console.error("Pikacord: starting updated plugins failed", e))
+            .finally(() => { pluginRefreshInFlight = null; });
+    }
 }
 
 /**

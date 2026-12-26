@@ -91,7 +91,9 @@ function writeFile() {
 }
 
 export function bootLog(...args: any[]) {
-    const line = `[${stamp()}] ${args.map(formatArg).join(" ")}`;
+    const raw = `[${stamp()}] ${args.map(formatArg).join(" ")}`;
+    // Keep one chatty console message from bloating every rewrite of the file.
+    const line = raw.length > 1500 ? raw.slice(0, 1500) + `… (+${raw.length - 1500} chars)` : raw;
 
     try {
         if (typeof console !== "undefined" && console.log) console.log(line);
