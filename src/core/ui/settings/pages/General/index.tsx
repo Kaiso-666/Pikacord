@@ -9,9 +9,10 @@ import { BundleUpdaterManager } from "@lib/api/native/modules";
 import { settings } from "@lib/api/settings";
 import { openAlert } from "@lib/ui/alerts";
 import { GITHUB } from "@lib/utils/constants";
-import { NavigationNative, url } from "@metro/common";
+import { bootLog } from "@lib/utils/bootLog";
+import { NavigationNative } from "@metro/common";
 import { AlertActionButton, AlertActions, AlertModal, Stack, TableRow, TableRowGroup, TableSwitchRow } from "@metro/common/components";
-import { ScrollView } from "react-native";
+import { Linking, ScrollView } from "react-native";
 
 export default function General() {
     useProxy(settings);
@@ -48,7 +49,10 @@ export default function General() {
                         arrow={true}
                         label={Strings.GITHUB}
                         icon={<TableRow.Icon source={findAssetId("img_account_sync_github_white")!} />}
-                        onPress={() => url.openURL(GITHUB)}
+                        onPress={() => {
+                            bootLog("Pikacord: opening", GITHUB);
+                            Linking.openURL(GITHUB).catch((e: any) => bootLog("Pikacord: openURL failed:", e?.message ?? String(e)));
+                        }}
                     />
                 </TableRowGroup>
                 <TableRowGroup title={Strings.ACTIONS}>

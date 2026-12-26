@@ -1,5 +1,6 @@
 import { lazyDestructure } from "@lib/utils/lazy";
 import { findByFilePathLazy, findByProps, findByPropsLazy } from "@metro/wrappers";
+import { Linking } from "react-native";
 
 import type { Dispatcher } from "./types/flux";
 
@@ -9,7 +10,17 @@ export * as components from "./components";
 export const constants = findByPropsLazy("Fonts", "Permissions");
 export const channels = findByPropsLazy("getVoiceChannelId");
 export const i18n = findByPropsLazy("Messages");
-export const url = findByPropsLazy("openURL", "openDeeplink");
+// Discord's own url.openURL crashes natively when opened from our settings screen, so use
+// React Native's Linking module directly (parseErrorStack-safe, same as Revenge does).
+const openURL = (link: string) => Linking.openURL(link);
+export const url: any = window.nativeModuleProxy?.NativeLinkingModule || window.nativeModuleProxy?.DCDLinkingManager ? {
+    openURL,
+    openDeeplink: openURL,
+    handleSupportedURL: openURL,
+    isDiscordConnectOauth2Deeplink: () => false,
+    showLongPressUrlActionSheet: () => {},
+    handleMessageLinking: findByFilePathLazy("modules/links/native/handleContentLinking.tsx", true),
+} : findByPropsLazy("openURL", "openDeeplink");
 export const clipboard = findByPropsLazy("setString", "getString", "hasString");
 export const assets = findByPropsLazy("registerAsset");
 export const invites = findByPropsLazy("acceptInviteAndTransitionToInviteChannel");
