@@ -15,6 +15,7 @@ const reportMessages: string[] = [];
 // so this tap has to exist before the host bundle is evaluated.
 const fabricStats = { createNode: 0, completeRoot: 0, cloneNode: 0, cloneNodeWithNewChildren: 0 };
 let fabricTapInstalled = false;
+let fabricTapRef: any = null;
 
 function installFabricTap() {
     if (fabricTapInstalled) return;
@@ -47,6 +48,7 @@ function installFabricTap() {
         });
         (globalThis as any).nativeFabricUIManager = tapped;
         fabricTapInstalled = true;
+        fabricTapRef = tapped;
         log("Pikacord: fabric tap installed (early)");
     } catch (e) {
         log("Pikacord: fabric tap failed:", formatFailure(e));
@@ -326,6 +328,7 @@ if (typeof window.__r === "undefined") {
             log(
                 "Pikacord: env",
                 `fabricTap=${fabricTapInstalled}`,
+                `fabricTapActive=${fabricTapRef != null && (globalThis as any).nativeFabricUIManager === fabricTapRef}`,
                 `queueMicrotask=${typeof g.queueMicrotask}`,
                 `setImmediate=${typeof g.setImmediate}`,
                 `microtasksInReact=${String(g.RN$enableMicrotasksInReact)}`,
@@ -507,16 +510,22 @@ if (typeof window.__r === "undefined") {
             if (reportMessages.length) showReport();
         };
 
+        // Diagnostic bisect: run Discord with the loader deferral but without
+        // any Pikacord init patches.
+        const SKIP_CORE_INIT = true;
+
         const startDiscord = async () => {
-            log("Pikacord: initializing");
-            try {
-                await initializePikacord();
-                log("Pikacord: init finished");
-            } catch (e) {
-                log("Pikacord: init escaped its error handler:", formatFailure(e));
+            log(`Pikacord: initializing (skipCoreInit=${SKIP_CORE_INIT})`);
+            if (!SKIP_CORE_INIT) {
+                try {
+                    await initializePikacord();
+                    log("Pikacord: init finished");
+                } catch (e) {
+                    log("Pikacord: init escaped its error handler:", formatFailure(e));
+                }
             }
 
-            finishStartup("init finished");
+            finishStartup(SKIP_CORE_INIT ? "core init skipped" : "init finished");
         };
 
         if (typeof setTimeout === "function") {
