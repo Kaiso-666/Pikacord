@@ -48,6 +48,10 @@ function getFileModule(): any {
 function formatArg(arg: any): string {
     if (typeof arg === "string") return arg;
     if (arg instanceof Error) return arg.stack ?? `${arg.name}: ${arg.message}`;
+    // Error-like objects from another realm fail `instanceof Error`.
+    if (arg && typeof arg === "object" && typeof arg.stack === "string" && typeof arg.message === "string") {
+        return arg.stack;
+    }
     try {
         return JSON.stringify(arg);
     } catch {
