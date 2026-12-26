@@ -5,6 +5,44 @@ const { instead } = require("spitroast");
 // @ts-ignore - window is defined later in the bundle, so we assign it early
 globalThis.window = globalThis;
 
+const reportMessages: string[] = [];
+
+function formatFailure(e: any): string {
+    if (e instanceof Error) return e.stack ?? `${e.name}: ${e.message}`;
+    return e?.toString?.() ?? String(e);
+}
+
+function log(...args: any[]) {
+    // Logging must never break startup, which happens before the host app is ready.
+    try {
+        if (typeof console !== "undefined" && console.log) console.log(...args);
+    } catch { /* ignore */ }
+}
+
+function showReport() {
+    if (!reportMessages.length) return;
+
+    const text = `Pikacord reported a problem:\n\n${reportMessages.join("\n\n")}`;
+    log(text);
+
+    // alert() only exists once React Native's InitializeCore has run (module 0).
+    const tryAlert = (attempts: number) => {
+        if (typeof alert === "function") {
+            try {
+                alert(text);
+            } catch (e) {
+                log("Pikacord: alert failed:", formatFailure(e));
+            }
+            return;
+        }
+
+        if (attempts >= 20 || typeof setTimeout !== "function") return;
+        setTimeout(() => tryAlert(attempts + 1), 250);
+    };
+
+    tryAlert(0);
+}
+
 async function initializePikacord() {
     try {
         // Make 'freeze' and 'seal' do nothing
@@ -13,30 +51,29 @@ async function initializePikacord() {
         await require("@metro/internals/caches").initMetroCache();
         await require(".").default();
     } catch (e) {
-        const stack = e instanceof Error ? e.stack : undefined;
-        const detail = stack ?? e?.toString?.() ?? String(e);
+        const detail = formatFailure(e);
+        log("Failed to load Pikacord:\n" + detail);
 
-        console.log(detail);
-        // Reporting must never throw: this runs before the host app is fully initialized.
+        let build = "unknown";
         try {
             const { NativeClientInfoModule } = require("@lib/api/native/modules");
-            const build = NativeClientInfoModule?.getConstants?.().Build ?? "unknown";
-            const text = [
-                "Failed to load Pikacord!\n",
-                `Build Number: ${build}`,
-                `Pikacord: ${version}`,
-                detail,
-            ].join("\n");
-            if (typeof alert === "function") alert(text);
-        } catch (reportError) {
-            console.log("Pikacord: could not report the failure:", reportError);
-        }
+            build = NativeClientInfoModule?.getConstants?.().Build ?? "unknown";
+        } catch { /* the error below is the important one */ }
+
+        reportMessages.push([
+            "Failed to load Pikacord!\n",
+            `Build Number: ${build}`,
+            `Pikacord: ${version}`,
+            detail,
+        ].join("\n"));
+        // Kept and shown after module 0 has run, when alert() is available.
     }
 }
 
 if (typeof window.__r === "undefined") {
     // Used for storing the current require function for the global.__r getter defined below
     var _requireFunc: any;
+    let _modulesCaptured = false;
 
     // Calls from the native side are deferred until index.ts(x) is loaded: Pikacord's
     // initialization is asynchronous, so the host index module is started afterwards.
@@ -59,6 +96,7 @@ if (typeof window.__r === "undefined") {
     ) => {
         const restore = instead(method, object, function (this: any, args: any[], original: any) {
             if (!condition || condition(...args)) {
+                log(`Pikacord: deferred native call ${method}`);
                 const queue: DeferredQueue = { object, method, args, resume };
                 deferredCalls.push(queue);
                 return returnWith ? returnWith(queue) : undefined;
@@ -72,6 +110,8 @@ if (typeof window.__r === "undefined") {
     };
 
     const resumeDeferred = () => {
+        const count = deferredCalls.length;
+
         for (const queue of deferredCalls) {
             const { object, method, args, resume } = queue;
 
@@ -83,9 +123,17 @@ if (typeof window.__r === "undefined") {
         }
 
         deferredCalls.length = 0;
+        return count;
     };
 
     const onceIndexRequired = (originalRequire: Metro.RequireFn) => {
+        log(
+            "Pikacord: intercepting host entry module",
+            `bridgeless=${window.RN$Bridgeless === true}`,
+            `bridge=${!!window.__fbBatchedBridge}`,
+            `registry=${!!window.RN$AppRegistry}`
+        );
+
         // Old architecture: hold native calls from the legacy bridge
         if (window.__fbBatchedBridge) {
             const batchedBridge = window.__fbBatchedBridge;
@@ -123,7 +171,15 @@ if (typeof window.__r === "undefined") {
                 const replayWhenReady = (method: string, args: any[], attempt = 0) => {
                     const registry = window.RN$AppRegistry;
                     if (registry && registry !== appRegistryStandIn && typeof registry[method] === "function") {
-                        registry[method](...args);
+                        log(`Pikacord: replaying AppRegistry.${method}`, ...args.slice(0, 1));
+                        try {
+                            registry[method](...args);
+                        } catch (e) {
+                            const detail = formatFailure(e);
+                            log(`Pikacord: AppRegistry.${method} failed:`, detail);
+                            reportMessages.push(`Failed to start Discord's surface (AppRegistry.${method}):\n${detail}`);
+                            showReport();
+                        }
                         return;
                     }
 
@@ -131,7 +187,9 @@ if (typeof window.__r === "undefined") {
                     if (attempt < 600 && typeof setTimeout === "function") {
                         setTimeout(() => replayWhenReady(method, args, attempt + 1), 16);
                     } else {
-                        console.log(`Pikacord: dropped deferred AppRegistry.${method} call`);
+                        log(`Pikacord: dropped deferred AppRegistry.${method} call`);
+                        reportMessages.push(`Could not find React Native's AppRegistry to run ${method}.`);
+                        showReport();
                     }
                 };
 
@@ -146,15 +204,64 @@ if (typeof window.__r === "undefined") {
             }
         }
 
-        const startDiscord = async () => {
-            await initializePikacord();
+        let hostStarted = false;
 
-            for (const unpatch of unpatches) unpatch();
+        const finishStartup = (reason: string) => {
+            if (hostStarted) return;
+            hostStarted = true;
+            log(`Pikacord: starting host (${reason})`);
+
+            for (const unpatch of unpatches) {
+                try {
+                    unpatch();
+                } catch (e) {
+                    log("Pikacord: unpatch failed:", formatFailure(e));
+                }
+            }
             unpatches.length = 0;
 
-            originalRequire(0);
-            resumeDeferred();
+            try {
+                originalRequire(0);
+                log("Pikacord: host entry module ran");
+            } catch (e) {
+                const detail = formatFailure(e);
+                log("Pikacord: host entry module failed:", detail);
+                reportMessages.push(`Failed to run Discord's entry module:\n${detail}`);
+            }
+
+            try {
+                const replayed = resumeDeferred();
+                log(`Pikacord: replayed ${replayed} deferred call(s)`);
+            } catch (e) {
+                const detail = formatFailure(e);
+                log("Pikacord: replaying deferred calls failed:", detail);
+                reportMessages.push(`Failed to start Discord's surface:\n${detail}`);
+            }
+
+            if (reportMessages.length) showReport();
         };
+
+        const startDiscord = async () => {
+            log("Pikacord: initializing");
+            try {
+                await initializePikacord();
+                log("Pikacord: init finished");
+            } catch (e) {
+                log("Pikacord: init escaped its error handler:", formatFailure(e));
+            }
+
+            finishStartup("init finished");
+        };
+
+        if (typeof setTimeout === "function") {
+            setTimeout(() => {
+                if (hostStarted) return;
+
+                log("Pikacord: init still pending after 20s; starting host anyway");
+                reportMessages.push("Pikacord initialization did not finish within 20 seconds; Discord was started without waiting for it.");
+                finishStartup("init timeout");
+            }, 20000);
+        }
 
         startDiscord();
     };
@@ -183,15 +290,22 @@ if (typeof window.__r === "undefined") {
             configurable: true,
             get() {
                 // @ts-ignore - I got an error where 'Object' is undefined *sometimes*, which is literally never supposed to happen
-                if (window.Object && !window.modules) {
+                if (window.Object && !window.modules && !_modulesCaptured) {
+                    // Captured once: in current Metro, __c is "clear()", which resets the
+                    // module registry and returns the new map. Calling it on every __d access
+                    // would wipe every module defined before the last one.
+                    _modulesCaptured = true;
                     window.modules = window.__c?.();
+                    if (!window.modules) log("Pikacord: window.__c() returned no module registry");
                 }
                 return this.value;
             },
             set(v) { this.value = v; }
         }
     });
+
+    log("Pikacord: pre-bundle hooks installed");
 } else {
     // Too late to hook __r (late injection): host modules are already registered
-    initializePikacord();
+    initializePikacord().finally(() => showReport());
 }
