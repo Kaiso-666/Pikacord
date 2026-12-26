@@ -1,9 +1,9 @@
 {
-    "name": "bunny",
+    "name": "pikacord",
     "private": true,
     "author": {
-        "name": "Pyoncord Team",
-        "url": "https://github.com/pyoncord"
+        "name": "Kaiso-666",
+        "url": "https://github.com/Kaiso-666"
     },
     "scripts": {
         "build": "node scripts/build.mjs",

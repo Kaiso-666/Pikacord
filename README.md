@@ -1,41 +1,49 @@
-> [!IMPORTANT]
-> ## Project Archival
-> 
-> **This project is no longer actively maintained and this repository has been archived.**
->
-> We want to thank all contributors and users for their support over the project's lifetime. While development has ceased, the code remains available for those who may find it useful.
+<img src="assets/icon.png" width="120" alt="Pikacord icon">
 
-# Bunny [![Discord](https://img.shields.io/discord/1196075698301968455?style=social&logo=discord&label=Pyoncord)](https://discord.gg/XjYgWXHb9Q)
-A mod for Discord's mobile apps.
+# Pikacord
+
+A community fork of [Bunny](https://github.com/bunny-mod/Bunny), a mod for Discord's mobile apps. Bunny's upstream repository is archived; Pikacord continues it independently, in the electric-yellow spirit of its own mascot.
+
+> Pikacord is **not** affiliated with or endorsed by Pyoncord, the Bunny team, or Nintendo / The Pokémon Company. "Pikachu" belongs to Nintendo; the Pikacord icon is an original rabbit-with-a-bolt mascot.
 
 ## Installing
 
-### Android
+Pikacord runs inside any Bunny-compatible loader with custom URL support (these loaders are separate upstream projects, listed for compatibility only):
 
-- **Root** with Xposed - [BunnyXposed](https://github.com/pyoncord/BunnyXposed/releases/latest)
-- **Non-root** - [BunnyManager](https://github.com/pyoncord/BunnyManager/releases/latest)
+- **Android, root** with Xposed — [BunnyXposed](https://github.com/pyoncord/BunnyXposed/releases/latest)
+- **Android, non-root** — [BunnyManager](https://github.com/pyoncord/BunnyManager/releases/latest)
+- **iOS** — [BunnyTweak](https://github.com/pyoncord/BunnyTweak)
 
-### iOS
-- [**BunnyTweak**](https://github.com/pyoncord/BunnyTweak) - Get prebuilt rootful and rootless `.deb` files or the prepatched `.ipa `
+Point the loader's custom bundle URL at the latest build:
+
+```
+https://raw.githubusercontent.com/Kaiso-666/Pikacord/builds/pikacord.js
+```
+
+(or `https://cdn.jsdelivr.net/gh/Kaiso-666/Pikacord@builds/pikacord.js` if raw.githubusercontent is slow).
+
+Setup, once:
+
+1. In Discord, go to Settings → General and enable Developer Settings.
+2. In the loader config, enable `Load from custom url` and paste the URL above into the `Pikacord URL` field.
+3. Restart Discord. The loader downloads `pikacord.js` from the `builds` branch instead of the old upstream URL.
 
 ## Building
-1. Install a Bunny loader with loader config support (any mentioned in the [Installing](#installing) section).
-1. Go to Settings > General and enable Developer Settings.
-1. Clone the repo:
-    ```
-    git clone https://github.com/pyoncord/Bunny
-    ```
-1. Install dependencies:
-    ```
-    pnpm i
-    ```
-1. Build Bunny's code:
-    ```
-    pnpm build
-    ```
-1. In the newly created `dist` directory, run a HTTP server. I recommend [http-server](https://www.npmjs.com/package/http-server).
-1. Go to Settings > Developer enabled earlier. Enable `Load from custom url` and input the IP address and port of the server (e.g. `http://192.168.1.236:4040/bunny.js`) in the new input box labelled `Bunny URL`.
-1. Restart Discord. Upon reload, you should notice that your device will download Bunny's bundled code from your server, rather than GitHub.
-1. Make your changes, rebuild, reload, go wild!
 
-Alternatively, you can directly *serve* the bundled code by running `pnpm serve`. `bunny.js` will be served on your local address under the port 4040. You will then insert `http://<local ip address>:4040/bunny.js` as a custom url and reload. Whenever you restart your mobile client, the script will rebuild the bundle as your client fetches it.
+Builds run on GitHub Actions — nothing needs to be compiled locally.
+
+- Every push to `main` builds the bundle (minified and unminified) and force-pushes it to the `builds` branch, which is what the URL above serves.
+- Pull requests build and upload an artifact (`build-<branch>-<sha>`) without publishing.
+- You can also trigger a build by hand from the Actions tab (`workflow_dispatch`).
+
+If you prefer to build locally: `pnpm i && pnpm build`, output lands in `dist/pikacord.js` (and `dist/pikacord.min.js` with `--build-minify`). `pnpm serve` serves it on port 4040 for on-device testing.
+
+The 64 px app icon is derived from `assets/icon.png` by `python3 scripts/icons/pikacord.py`.
+
+## License
+
+BSD-3-Clause, see [LICENSE](LICENSE). Pikacord keeps the original copyright notices of Team Vendetta (2023) and pylixonly (2024) and adds its own (2026).
+
+Per the license: source redistributions must keep the copyright notice and license text, binary distributions must reproduce them in their documentation, and the names of the original copyright holders and contributors must not be used to endorse or promote Pikacord.
+
+Code, ideas and compatibility surface are inherited from Bunny / [Pyoncord](https://github.com/pyoncord) / Vendetta; thanks to everyone who built them.

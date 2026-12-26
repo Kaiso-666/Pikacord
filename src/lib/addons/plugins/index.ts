@@ -139,7 +139,7 @@ export async function updateRepository(repoUrl: string) {
     if (!storedRepo) {
         for (const id in repo) {
             if (corePluginInstances.has(id)) {
-                throw new Error(`Plugins can't have the same ID as any of Bunny core plugin '${id}'`);
+                throw new Error(`Plugins can't have the same ID as any of Pikacord core plugin '${id}'`);
             }
         }
 

@@ -41,14 +41,14 @@ export function serve(options) {
 
     server.listen(args.port ?? 4040);
 
-    console.info(chalk.bold.yellowBright("Serving Bunny bundle, available on:"));
+    console.info(chalk.bold.yellowBright("Serving Pikacord bundle, available on:"));
 
     const netInterfaces = os.networkInterfaces();
     for (const netinterfaces of Object.values(netInterfaces)) {
         for (const details of netinterfaces || []) {
             if (details.family !== "IPv4") continue;
             const port = chalk.green(server.address()?.port.toString());
-            console.info(`  http://${details.address}:${port}/bundle.js`);
+            console.info(`  http://${details.address}:${port}/pikacord.js`);
         }
     }
 

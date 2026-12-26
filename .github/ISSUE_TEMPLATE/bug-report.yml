@@ -11,15 +11,15 @@ body:
         > We might reject any issues that can't be solved within the repository, or reports that are too general. For example:
         > 
         > <details>
-        >   <summary><b>"Bunny crashes upon starting..."</b></summary>
+        >   <summary><b>"Pikacord crashes upon starting..."</b></summary>
         >   > There are lots of different things that could be causing this, but it's probably not related to this repository.
         > </details>
         > <details>
-        >   <summary><b>"Bunny freezes on splash screen..."</b></summary>
-        >   > The issue is too general and should be reported only when it occurs after an update to a specific Discord version or after a specific action or configuration has been made within Bunny.
+        >   <summary><b>"Pikacord freezes on splash screen..."</b></summary>
+        >   > The issue is too general and should be reported only when it occurs after an update to a specific Discord version or after a specific action or configuration has been made within Pikacord.
         > </details>
         > <details>
-        >   <summary><b>"Bunny refuses to install/stuck on downloading..."</b></summary>
+        >   <summary><b>"Pikacord refuses to install/stuck on downloading..."</b></summary>
         >   > This is an external issue (sideloading) that does not have a place in this repository. If it's a problem with Bunny Manager, report it to the <a href="https://github.com/pyoncord/BunnyManager">appropriate repository</a>.
         > </details>
         >
@@ -33,7 +33,7 @@ body:
       label: Checklist
       description: You should ensure the completion of the task before proceeding to check it off the checklist. Neglecting to do so may impede the efficiency of the issue resolution process. The developer has the right to delete the issue directly if you check the list blindly.
       options:
-        - label: I am able to reproduce the bug with the latest version of Bunny and Discord.
+        - label: I am able to reproduce the bug with the latest version of Pikacord and Discord.
           required: true
         - label: I've checked that there is no open or closed issue about this bug.
           required: true
@@ -124,7 +124,7 @@ body:
     attributes:
       label: Version
       description: |
-        The version of Bunny the issue is occuring on. You can find this in the settings. Bunny version is in formatted like the following: `beaf689-main` and NOT like this: `0.2.3`.
+        The version of Pikacord the issue is occurring on. You can find this in the settings. The version is formatted like the following: `beaf689-main` and NOT like this: `0.2.3`.
       placeholder: |
         Example:
           "beaf689-main"
@@ -173,7 +173,7 @@ body:
         Debug information is important for the developer to understand the environment in which the bug occurred. You can get this information by sending `/debug` in the chat.
       placeholder: |
           Example:
-            Bunny: beaf689-main (BunnyXposed 0.2.4)
+            Pikacord: beaf689-main (BunnyXposed 0.2.4)
             Discord: 255.2 (255202)
             React: 18.3.1 (RN 0.74.5-discord-11)
             Hermes: for RN 0.74.5-discord-11 (bcv96)
