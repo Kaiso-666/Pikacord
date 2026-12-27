@@ -15,6 +15,8 @@ const metroRequire = (id: number | string) => window.__r(+id);
 
 // eslint-disable-next-line func-call-spacing
 const moduleSubscriptions = new Map<number, Set<() => void>>();
+type ModuleHook = (moduleExports: any, id: number) => void;
+const moduleHooks = new Set<ModuleHook>();
 const blacklistedIds = new Set<number>();
 const noopHandler = () => undefined;
 const functionToString = Function.prototype.toString;
@@ -263,6 +265,12 @@ function onModuleRequire(moduleExports: any, id: Metro.ModuleID) {
         });
     }
 
+    if (moduleHooks.size) {
+        for (const hook of moduleHooks) {
+            try { hook(moduleExports, Number(id)); } catch { /* hook must not break module init */ }
+        }
+    }
+
     const subs = moduleSubscriptions.get(Number(id));
     if (subs) {
         subs.forEach(s => s());
@@ -272,6 +280,11 @@ function onModuleRequire(moduleExports: any, id: Metro.ModuleID) {
 
 export function getImportingModuleId() {
     return _importingModuleId;
+}
+
+export function addModuleHook(hook: ModuleHook): () => void {
+    moduleHooks.add(hook);
+    return () => moduleHooks.delete(hook);
 }
 
 export function subscribeModule(id: number, cb: () => void): () => void {
