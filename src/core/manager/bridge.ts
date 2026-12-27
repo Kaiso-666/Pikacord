@@ -7,6 +7,7 @@ import {
     installPlugin as installBunnyPlugin,
     isPluginEnabled as isBunnyPluginEnabled,
     isPluginInstalled as isBunnyPluginInstalled,
+    pluginInstances,
     pluginRepositories,
     pluginSettings,
     refreshPlugin as refreshBunnyPlugin,
@@ -150,7 +151,8 @@ async function applyBunny(set: ActionSet, errors: string[]) {
         try {
             const m: any = registeredPlugins.get(id);
             if (!m || !("parentRepository" in m) || !isBunnyPluginInstalled(id)) continue;
-            if (isBunnyPluginEnabled(id)) await refreshBunnyPlugin(id);
+            // refreshPlugin asserts a started instance; enabled alone doesn't guarantee it started.
+            if (isBunnyPluginEnabled(id) && pluginInstances.has(id)) await refreshBunnyPlugin(id);
             bootLog(`Pikacord: manager updated bunny plugin ${id}`);
         } catch (e: any) { errors.push(`bunny update ${id}: ${errText(e)}`); }
     }
@@ -269,9 +271,9 @@ async function writeState() {
     const payload = buildPayload(lastErrors);
     const json = JSON.stringify(payload);
     if (json === lastPayload) return;
-    lastPayload = json;
     try {
         await NativeFileModule.writeFile("documents", STATE_REL, JSON.stringify({ ...payload, updatedAt: Date.now() }), "utf8");
+        lastPayload = json;
     } catch (e: any) {
         bootLog("Pikacord: manager state write failed:", errText(e));
     }
@@ -287,7 +289,8 @@ async function applyControl(ctrl: Control) {
     } catch (e: any) {
         errors.push(errText(e));
     }
-    bridgeStore.lastCommandId = ctrl.id;
+    // Failed commands keep the old id so the next cold start retries them.
+    if (errors.length === 0) bridgeStore.lastCommandId = ctrl.id;
     lastErrors = errors;
     bootLog(`Pikacord: manager command ${ctrl.id} applied${errors.length ? ` with errors: ${errors.join(" | ")}` : ""}`);
 }
