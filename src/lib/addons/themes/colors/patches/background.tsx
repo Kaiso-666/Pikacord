@@ -42,11 +42,16 @@ export default function patchChatBackground() {
 
             if (messagesComponent) {
                 const flattened = StyleSheet.flatten(messagesComponent.props.style);
-                const backgroundColor = chroma(
-                    flattened.backgroundColor || "black"
-                ).alpha(
-                    1 - (_colorRef.current.background?.opacity ?? 1)
-                ).hex();
+                const base = flattened.backgroundColor || "black";
+                const baseAlpha = chroma(base).alpha();
+                const imageOpacity = _colorRef.current.background?.opacity ?? 1;
+                // Themes like ClearVision tint the chat with a translucent token
+                // (CHAT_BACKGROUND #00000099) so the image shows through dimmed. Keep that
+                // alpha instead of forcing it to 0; opaque themes still use image opacity.
+                const alpha = baseAlpha < 1
+                    ? 1 - (1 - baseAlpha) * imageOpacity
+                    : 1 - imageOpacity;
+                const backgroundColor = chroma(base).alpha(alpha).hex();
 
                 messagesComponent.props.style = StyleSheet.flatten([
                     messagesComponent.props.style,
