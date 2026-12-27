@@ -162,8 +162,14 @@ const SEMANTIC_FALLBACK_MAP: Record<string, string[]> = {
     "MOBILE_GUILDBAR_ICON_DEFAULT": ["INTERACTIVE_NORMAL"]
 };
 
+// Discord's own theme validator rejects our synthetic keys (console.error "Invalid
+// theme: bn-theme-N"). Components can re-render with the previous key while a theme
+// change is in flight, so treat every key from this engine as ours.
+const isBunnyTheme = (theme: unknown): theme is string =>
+    typeof theme === "string" && theme.startsWith("bn-theme-");
+
 export default function patchDefinitionAndResolver() {
-    const callback = ([theme]: any[]) => theme === _colorRef.key ? [_colorRef.current!.reference] : void 0;
+    const callback = ([theme]: any[]) => isBunnyTheme(theme) && _colorRef.current ? [_colorRef.current.reference] : void 0;
 
     Object.keys(tokenReference.RawColor).forEach(key => {
         Object.defineProperty(tokenReference.RawColor, key, {
@@ -179,8 +185,11 @@ export default function patchDefinitionAndResolver() {
     const unpatches: Array<() => unknown> = [
         before("updateTheme", NativeThemeModule, callback),
         instead("resolveSemanticColor", tokenReference.default.meta ?? tokenReference.default.internal, (args: any[], orig: any) => {
-            if (!_colorRef.current) return orig(...args);
-            if (args[0] !== _colorRef.key) return orig(...args);
+            if (!_colorRef.current) {
+                if (isBunnyTheme(args[0])) args[0] = _colorRef.lastSetDiscordTheme;
+                return orig(...args);
+            }
+            if (!isBunnyTheme(args[0])) return orig(...args);
 
             args[0] = _colorRef.current.reference;
 
