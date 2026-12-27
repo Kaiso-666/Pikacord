@@ -52,8 +52,9 @@ export function updateBunnyColor(colorManifest: ColorManifest | null, { update =
     }
 
     if (update) {
-        AppearanceManager.setShouldSyncAppearanceSettings(false);
-        AppearanceManager.updateTheme(internalDef != null ? ref.key : ref.lastSetDiscordTheme);
+        // Optional-call: which module exposes these can shift between Discord versions.
+        AppearanceManager.setShouldSyncAppearanceSettings?.(false);
+        AppearanceManager.updateTheme?.(internalDef != null ? ref.key : ref.lastSetDiscordTheme);
     }
 }
 

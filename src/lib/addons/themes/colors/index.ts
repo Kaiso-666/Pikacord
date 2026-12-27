@@ -13,7 +13,8 @@ export default function initColors(manifest: ColorManifest | null) {
         patchChatBackground()
     ];
 
-    if (manifest) updateBunnyColor(manifest, { update: false });
+    // No native loader applies the saved theme here, so apply it right away (works offline too).
+    if (manifest) updateBunnyColor(manifest, { update: true });
 
     return () => patches.forEach(p => p());
 }

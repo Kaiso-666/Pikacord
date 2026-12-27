@@ -3,7 +3,23 @@ import { VdThemeInfo } from "@lib/addons/themes";
 // @ts-ignore
 const pyonLoaderIdentity = globalThis.__PYON_LOADER__;
 // @ts-ignore
-const vendettaLoaderIdentity = globalThis.__vendetta_loader;
+let vendettaLoaderIdentity: VendettaLoaderIdentity | null = globalThis.__vendetta_loader;
+// Pikacord's bundle replaces Discord's index directly, so no native loader sets
+// __vendetta_loader; we provide a minimal identity so themes/loader config work.
+let standaloneLoader = false;
+
+function readSelectedTheme(): VdThemeInfo | null {
+    try {
+        // Lazy require: addons/themes imports this module.
+        const { themes } = require("@lib/addons/themes");
+        const list = themes as Record<string, VdThemeInfo>;
+        for (const id in list) {
+            if (list[id]?.selected) return list[id];
+        }
+    } catch { /* storage not loaded yet */ }
+
+    return null;
+}
 
 export interface VendettaLoaderIdentity {
     name: string;
@@ -86,7 +102,32 @@ export function getLoaderIdentity() {
 export function getVendettaLoaderIdentity(): VendettaLoaderIdentity | null {
     // @ts-ignore
     if (globalThis.__vendetta_loader) return globalThis.__vendetta_loader;
-    return polyfillVendettaLoaderIdentity();
+    if (isPyonLoader()) return polyfillVendettaLoaderIdentity();
+
+    if (!vendettaLoaderIdentity) {
+        const loader: VendettaLoaderIdentity = {
+            name: "Pikacord",
+            features: {
+                loaderConfig: true,
+                themes: { prop: "__vendetta_theme" }
+            }
+        };
+
+        standaloneLoader = true;
+        vendettaLoaderIdentity = loader;
+
+        Object.defineProperty(globalThis, "__vendetta_theme", {
+            get: () => readSelectedTheme(),
+            configurable: true
+        });
+
+        Object.defineProperty(globalThis, "__vendetta_loader", {
+            get: () => loader,
+            configurable: true
+        });
+    }
+
+    return vendettaLoaderIdentity;
 }
 
 // add to __vendetta_loader anyway
@@ -94,7 +135,7 @@ getVendettaLoaderIdentity();
 
 export function getLoaderName() {
     if (isPyonLoader()) return pyonLoaderIdentity.loaderName;
-    else if (isVendettaLoader()) return vendettaLoaderIdentity.name;
+    else if (isVendettaLoader()) return vendettaLoaderIdentity!!.name;
 
     return "Unknown";
 }
@@ -210,7 +251,8 @@ export function getLoaderConfigPath() {
     if (isPyonLoader()) {
         return "pyoncord/loader.json";
     } else if (isVendettaLoader()) {
-        return "vendetta_loader.json";
+        // Keep the existing standalone file so saved loader settings survive.
+        return standaloneLoader ? "loader.json" : "vendetta_loader.json";
     }
 
     return "loader.json";

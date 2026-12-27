@@ -1,6 +1,7 @@
 import { awaitStorage, createFileBackend, createMMKVBackend, createStorage, wrapSync } from "@core/vendetta/storage";
 import { writeFile } from "@lib/api/native/fs";
 import { getStoredTheme, getThemeFilePath, isPyonLoader, isThemeSupported } from "@lib/api/native/loader";
+import { settings } from "@lib/api/settings";
 import { awaitStorage as newAwaitStorage } from "@lib/api/storage";
 import { safeFetch } from "@lib/utils";
 import { Platform } from "react-native";
@@ -148,10 +149,16 @@ export async function initThemes() {
             writeFile("../vendetta_theme.json", "null");
         }
 
+        // The stored theme and safe mode both live in these; read them before applying.
+        await awaitStorage(themes, settings);
         await newAwaitStorage(colorsPref);
 
         const currentTheme = getThemeFromLoader();
-        initColors(currentTheme?.data ?? null);
+        try {
+            initColors(currentTheme?.data ?? null);
+        } catch (e) {
+            console.error("Failed to apply saved theme", e);
+        }
 
         updateThemes().catch(e => console.error("Failed to update themes", e));
     } catch (e) {
