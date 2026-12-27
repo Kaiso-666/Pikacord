@@ -295,3 +295,4 @@ NEXT: collect 3 NVIDIA subagent outputs (manager scaffold, loader design, bundle
 - Chat background patch: ThemeBackground wraps always but returns children while Translucent UI on (live toggle); chat HACK node uses `getTranslucentOverlayColor()` (surface at translucency alpha) so chat respects slider too.
 - UI: `Slider` exported from `@metro/common/components` (`findProp("Slider")`), SliderRow uses `TableRow.TrailingText`; Options sheet wrapped in ScrollView maxHeight 520.
 - Not yet device-verified: awaits Build CI + Manager repatch; check gradient layers, chat dim, sliders live, toggle off restores.
+- Fix: Themes Options ActionSheet was clipping content below Translucent UI heading; use native `<ActionSheet scrollable>` (ActionSheetProps.scrollable exists in Discord 358.15 types) and moved Translucent UI group to top so toggle/sliders show first.

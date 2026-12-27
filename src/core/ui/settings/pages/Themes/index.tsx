@@ -18,7 +18,7 @@ import { settings } from "@lib/api/settings";
 import { useObservable } from "@lib/api/storage";
 import { ActionSheet, BottomSheetTitleHeader, Button, Slider, TableRowGroup, TableRowIcon, TableSwitchRow, TableRow, TableRadioGroup, TableRadioRow } from "@metro/common/components";
 import { useEffect, useState } from "react";
-import { ScrollView } from "react-native";
+import { View } from "react-native";
 
 function SliderRow({ label, value, min, max, step, format, onChange, onChangeEnd }: {
     label: string;
@@ -89,36 +89,9 @@ export default function Themes() {
             OptionsActionSheetComponent={() => {
                 useObservable([colorsPref]);
 
-                return <ActionSheet>
+                return <ActionSheet scrollable>
                     <BottomSheetTitleHeader title="Options" />
-                    <ScrollView style={{ maxHeight: 520 }} contentContainerStyle={{ paddingVertical: 20, gap: 12 }}>
-                        <TableRadioGroup
-                            title="Override Theme Type"
-                            defaultValue={colorsPref.type ?? "auto"}
-                            hasIcons={true}
-                            onChange={type => {
-                                colorsPref.type = type !== "auto" ? type as "dark" | "light" : undefined;
-                                getCurrentTheme()?.data && updateBunnyColor(getCurrentTheme()!.data!, { update: true });
-                            }}
-                        >
-                            <TableRadioRow icon={<TableRowIcon source={findAssetId("RobotIcon")} />} label="Auto" value="auto" />
-                            <TableRadioRow icon={<TableRowIcon source={findAssetId("ThemeDarkIcon")} />} label="Dark" value="dark" />
-                            <TableRadioRow icon={<TableRowIcon source={findAssetId("ThemeLightIcon")} />} label="Light" value="light" />
-                        </TableRadioGroup>
-
-                        <TableRowGroup title="Settings">
-                            <TableSwitchRow
-                                label="Show Chat Background"
-                                subLabel="Shows or hides the theme's background image in chat"
-                                icon={<TableRow.Icon source={findAssetId("ImageIcon")} />}
-                                value={colorsPref.customBackground !== "hidden"}
-                                onValueChange={(value) => {
-                                    colorsPref.customBackground = value ? null : "hidden";
-                                    notifyThemesLive();
-                                }}
-                            />
-                        </TableRowGroup>
-
+                    <View style={{ paddingVertical: 20, gap: 12 }}>
                         <TableRowGroup title="Translucent UI">
                             <TableSwitchRow
                                 label="Translucent UI"
@@ -153,7 +126,34 @@ export default function Themes() {
                                 />
                             </>}
                         </TableRowGroup>
-                    </ScrollView>
+
+                        <TableRowGroup title="Settings">
+                            <TableSwitchRow
+                                label="Show Chat Background"
+                                subLabel="Shows or hides the theme's background image in chat"
+                                icon={<TableRow.Icon source={findAssetId("ImageIcon")} />}
+                                value={colorsPref.customBackground !== "hidden"}
+                                onValueChange={(value) => {
+                                    colorsPref.customBackground = value ? null : "hidden";
+                                    notifyThemesLive();
+                                }}
+                            />
+                        </TableRowGroup>
+
+                        <TableRadioGroup
+                            title="Override Theme Type"
+                            defaultValue={colorsPref.type ?? "auto"}
+                            hasIcons={true}
+                            onChange={type => {
+                                colorsPref.type = type !== "auto" ? type as "dark" | "light" : undefined;
+                                getCurrentTheme()?.data && updateBunnyColor(getCurrentTheme()!.data!, { update: true });
+                            }}
+                        >
+                            <TableRadioRow icon={<TableRowIcon source={findAssetId("RobotIcon")} />} label="Auto" value="auto" />
+                            <TableRadioRow icon={<TableRowIcon source={findAssetId("ThemeDarkIcon")} />} label="Dark" value="dark" />
+                            <TableRadioRow icon={<TableRowIcon source={findAssetId("ThemeLightIcon")} />} label="Light" value="light" />
+                        </TableRadioGroup>
+                    </View>
                 </ActionSheet>;
             }}
         />
