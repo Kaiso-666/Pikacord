@@ -3,14 +3,57 @@ import AddonPage from "@core/ui/components/AddonPage";
 import ThemeCard from "@core/ui/settings/pages/Themes/ThemeCard";
 import { useProxy } from "@core/vendetta/storage";
 import { getCurrentTheme, installTheme, themes, VdThemeInfo } from "@lib/addons/themes";
-import { colorsPref } from "@lib/addons/themes/colors/preferences";
+import {
+    colorsPref,
+    getTranslucencyAmount,
+    getTranslucencyBlur,
+    notifyThemesLive,
+    setTranslucencyAmount,
+    setTranslucencyBlur,
+} from "@lib/addons/themes/colors/preferences";
 import { updateBunnyColor } from "@lib/addons/themes/colors/updater";
 import { Author } from "@lib/addons/types";
 import { findAssetId } from "@lib/api/assets";
 import { settings } from "@lib/api/settings";
 import { useObservable } from "@lib/api/storage";
-import { ActionSheet, BottomSheetTitleHeader, Button, TableRowGroup, TableRowIcon, TableSwitchRow, TableRow, TableRadioGroup, TableRadioRow } from "@metro/common/components";
-import { View } from "react-native";
+import { ActionSheet, BottomSheetTitleHeader, Button, Slider, TableRowGroup, TableRowIcon, TableSwitchRow, TableRow, TableRadioGroup, TableRadioRow } from "@metro/common/components";
+import { useEffect, useState } from "react";
+import { ScrollView } from "react-native";
+
+function SliderRow({ label, value, min, max, step, format, onChange, onChangeEnd }: {
+    label: string;
+    value: number;
+    min: number;
+    max: number;
+    step: number;
+    format: (value: number) => string;
+    onChange: (value: number) => void;
+    onChangeEnd: (value: number) => void;
+}) {
+    const [current, setCurrent] = useState(value);
+    useEffect(() => setCurrent(value), [value]);
+
+    return <TableRow
+        label={label}
+        trailing={<TableRow.TrailingText text={format(current)} />}
+        subLabel={
+            <Slider
+                value={current}
+                minValue={min}
+                maxValue={max}
+                step={step}
+                onChange={(next: number) => {
+                    setCurrent(next);
+                    onChange(next);
+                }}
+                onChangeEnd={(next: number) => {
+                    setCurrent(next);
+                    onChangeEnd(next);
+                }}
+            />
+        }
+    />;
+}
 
 export default function Themes() {
     useProxy(settings);
@@ -48,7 +91,7 @@ export default function Themes() {
 
                 return <ActionSheet>
                     <BottomSheetTitleHeader title="Options" />
-                    <View style={{ paddingVertical: 20, gap: 12 }}>
+                    <ScrollView style={{ maxHeight: 520 }} contentContainerStyle={{ paddingVertical: 20, gap: 12 }}>
                         <TableRadioGroup
                             title="Override Theme Type"
                             defaultValue={colorsPref.type ?? "auto"}
@@ -71,10 +114,46 @@ export default function Themes() {
                                 value={colorsPref.customBackground !== "hidden"}
                                 onValueChange={(value) => {
                                     colorsPref.customBackground = value ? null : "hidden";
+                                    notifyThemesLive();
                                 }}
                             />
                         </TableRowGroup>
-                    </View>
+
+                        <TableRowGroup title="Translucent UI">
+                            <TableSwitchRow
+                                label="Translucent UI"
+                                subLabel="Floats the theme background behind blurred, see-through panels"
+                                icon={<TableRow.Icon source={findAssetId("ImageIcon")} />}
+                                value={!!colorsPref.translucentUi}
+                                onValueChange={(value) => {
+                                    colorsPref.translucentUi = value;
+                                    notifyThemesLive();
+                                }}
+                            />
+                            {colorsPref.translucentUi && <>
+                                <SliderRow
+                                    label="Translucency"
+                                    value={getTranslucencyAmount()}
+                                    min={0}
+                                    max={1}
+                                    step={0.05}
+                                    format={value => `${Math.round(value * 100)}%`}
+                                    onChange={value => setTranslucencyAmount(value)}
+                                    onChangeEnd={value => setTranslucencyAmount(value, true)}
+                                />
+                                <SliderRow
+                                    label="Blur Radius"
+                                    value={getTranslucencyBlur()}
+                                    min={0}
+                                    max={25}
+                                    step={1}
+                                    format={value => `${Math.round(value)}`}
+                                    onChange={value => setTranslucencyBlur(value)}
+                                    onChangeEnd={value => setTranslucencyBlur(value, true)}
+                                />
+                            </>}
+                        </TableRowGroup>
+                    </ScrollView>
                 </ActionSheet>;
             }}
         />

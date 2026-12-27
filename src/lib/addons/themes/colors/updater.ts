@@ -3,6 +3,7 @@ import { NativeThemeModule } from "@lib/api/native/modules";
 import { findByProps, findByPropsLazy, findByStoreNameLazy } from "@metro";
 
 import { parseColorManifest } from "./parser";
+import { notifyThemesLive } from "./preferences";
 import { ColorManifest, InternalColorDefinition } from "./types";
 
 const tokenRef = findByProps("SemanticColor");
@@ -65,5 +66,7 @@ export function updateBunnyColor(colorManifest: ColorManifest | null, { update =
         // the resolver patch maps our key to _colorRef.current.reference.
         try { (NativeThemeModule as any)?.updateTheme?.(themeName); } catch { /* missing native module */ }
     }
+
+    notifyThemesLive();
 }
 

@@ -1,3 +1,4 @@
+import { CLEARED_SURFACES, DIMMED_SURFACES, getGradientDimming, SURFACE_TOKEN } from "@lib/addons/themes/colors/translucent";
 import { _colorRef } from "@lib/addons/themes/colors/updater";
 import { NativeThemeModule } from "@lib/api/native/modules";
 import { before, instead } from "@lib/api/patcher";
@@ -168,6 +169,40 @@ const SEMANTIC_FALLBACK_MAP: Record<string, string[]> = {
 const isBunnyTheme = (theme: unknown): theme is string =>
     typeof theme === "string" && theme.startsWith("bn-theme-");
 
+function semanticDefinitionOf(name: string) {
+    const current = _colorRef.current;
+    if (!current) return;
+    let def = current.semantic[name];
+    if (!def && current.spec === 2) {
+        // First legacy alias that the theme actually defines.
+        for (const legacyName of SEMANTIC_FALLBACK_MAP[name] ?? []) {
+            const legacy = current.semantic[legacyName];
+            if (legacy?.value) {
+                def = legacy;
+                break;
+            }
+        }
+    }
+    return def;
+}
+
+function semanticColorOf(name: string): string | undefined {
+    const def = semanticDefinitionOf(name);
+    if (!def?.value) return;
+    return def.opacity === 1 ? def.value : chroma(def.value).alpha(def.opacity).hex();
+}
+
+function semanticNameOf(colorObj: any): string | undefined {
+    try {
+        const internal = tokenReference.default?.meta ?? tokenReference.default?.internal;
+        if (typeof internal?.getSemanticColorName === "function") return internal.getSemanticColorName(colorObj);
+    } catch { /* fall through to the symbol */ }
+    try {
+        const symbols = Object.getOwnPropertySymbols(colorObj);
+        return symbols[0] ? colorObj[symbols[0]] : undefined;
+    } catch { return; }
+}
+
 export default function patchDefinitionAndResolver() {
     const callback = ([theme]: any[]) => isBunnyTheme(theme) && _colorRef.current ? [_colorRef.current.reference] : void 0;
 
@@ -185,27 +220,32 @@ export default function patchDefinitionAndResolver() {
     const unpatches: Array<() => unknown> = [
         before("updateTheme", NativeThemeModule, callback),
         instead("resolveSemanticColor", tokenReference.default.meta ?? tokenReference.default.internal, (args: any[], orig: any) => {
+            // Translucent UI: Discord passes our gradient metadata in the context for surfaces
+            // drawn over the background. Return the surface color at the translucency alpha.
+            const dimming = getGradientDimming(args[2]?.gradient);
+            if (dimming !== undefined) {
+                const surfaceName = semanticNameOf(args[1]);
+                if (surfaceName && (DIMMED_SURFACES.has(surfaceName) || CLEARED_SURFACES.has(surfaceName))) {
+                    const surface = semanticColorOf(SURFACE_TOKEN) ?? semanticColorOf("BACKGROUND_BASE_LOWER");
+                    if (surface) {
+                        const alpha = CLEARED_SURFACES.has(surfaceName) ? 0 : dimming;
+                        return chroma(surface).alpha(alpha).hex();
+                    }
+                }
+            }
+
             if (!_colorRef.current) {
                 if (isBunnyTheme(args[0])) args[0] = _colorRef.lastSetDiscordTheme;
                 return orig(...args);
             }
-            if (!isBunnyTheme(args[0])) return orig(...args);
+            // Inside our gradient context Discord passes the base theme name instead of our key.
+            if (!isBunnyTheme(args[0]) && dimming === undefined) return orig(...args);
 
             args[0] = _colorRef.current.reference;
 
             const [name, colorDef] = extractInfo(_colorRef.current!.reference, args[1]);
 
-            let semanticDef = _colorRef.current.semantic[name];
-            if (!semanticDef && _colorRef.current.spec === 2) {
-                // First legacy alias that the theme actually defines.
-                for (const legacyName of SEMANTIC_FALLBACK_MAP[name] ?? []) {
-                    const def = _colorRef.current.semantic[legacyName];
-                    if (def?.value) {
-                        semanticDef = def;
-                        break;
-                    }
-                }
-            }
+            const semanticDef = semanticDefinitionOf(name);
 
             if (semanticDef?.value) {
                 if (semanticDef.opacity === 1) return semanticDef.value;

@@ -1,4 +1,5 @@
 import { colorsPref } from "@lib/addons/themes/colors/preferences";
+import { getTranslucentOverlayColor } from "@lib/addons/themes/colors/translucent";
 import { _colorRef } from "@lib/addons/themes/colors/updater";
 import { after } from "@lib/api/patcher";
 import { useObservable } from "@lib/api/storage";
@@ -29,7 +30,9 @@ function resolveChatSurfaceColor(fallback: string): string {
 function ThemeBackground({ children }: { children: React.ReactNode; }) {
     useObservable([colorsPref]);
 
-    if (!_colorRef.current
+    // Translucent UI draws the blurred background globally via Discord's gradient pipeline.
+    if (colorsPref.translucentUi
+        || !_colorRef.current
         || colorsPref.customBackground === "hidden"
         || !_colorRef.current.background?.url
         || _colorRef.current.background?.blur && (typeof _colorRef.current.background?.blur !== "number")
@@ -67,7 +70,8 @@ export default function patchChatBackground() {
                 const alpha = baseAlpha < 1
                     ? 1 - (1 - baseAlpha) * imageOpacity
                     : 1 - imageOpacity;
-                const backgroundColor = chroma(base).alpha(alpha).hex();
+                // With Translucent UI the chat surface follows the translucency slider.
+                const backgroundColor = getTranslucentOverlayColor() ?? chroma(base).alpha(alpha).hex();
 
                 messagesComponent.props.style = StyleSheet.flatten([
                     messagesComponent.props.style,
