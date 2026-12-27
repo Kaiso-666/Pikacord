@@ -34,7 +34,7 @@ function resolveDiscordLinkMods(): any[] {
 
 function isDiscordUrl(link: string): boolean {
     if (typeof link !== "string") return false;
-    return /^discord:/i.test(link) || /^https?:\/\/([a-z0-9-]+\.)?(discord\.com|discordapp\.com)(\/|$)/i.test(link);
+    return /^discord:/i.test(link) || /^https?:\/\/([a-z0-9-]+\.)?(discord\.com|discordapp\.com|discord\.gg|discord\.app)(\/|$)/i.test(link);
 }
 
 // Try Discord's handler functions in order; returns true if one was called.

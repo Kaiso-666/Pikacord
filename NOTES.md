@@ -256,3 +256,9 @@ NEXT: collect 3 NVIDIA subagent outputs (manager scaffold, loader design, bundle
 - colors/updater.ts: AppearanceManager calls made optional (`?.`) so a missing `setShouldSyncAppearanceSettings` on 358.15 doesn't abort updateTheme.
 - 358.15 HBC strings verified present: SemanticColor, RawColor, DIVIDER_COLORS, ThemeStore, updateTheme, setShouldSyncAppearanceSettings, isThemeDark, isThemeLight, resolveSemanticColor, MessagesConnected, HACK_fixModalInteraction, PaintPaletteIcon/ThemeDarkIcon/ThemeLightIcon/RobotIcon/ImageIcon.
 - Manager untouched (no themes tab by request; bridge `theme` action still works since themes are now active).
+
+## 2026-12-27 — support prompt uses Discord's native alert instead of custom card
+- User: custom floating card was buggy; use Discord native UI. Removed SupportServerCard (hand-built View/Text/TouchableOpacity) + brand colors.
+- src/core/supportServer.tsx now opens `openAlert("pikacord-support-server", <AlertModal title="Join the Pikacord server" content=... actions={AlertActions: AlertActionButton "Join server" (primary), "Not now" (secondary)} />)` — Discord's own alert component. Join dismisses the alert and calls `common.url.handleSupportedURL(SUPPORT_INVITE)` (Discord's native link/invite handler), with Linking.openURL fallback on throw.
+- src/metro/common/index.ts isDiscordUrl now also matches discord.gg / discord.app so handleSupportedURL routes invite links through Discord's handler instead of always bouncing to the browser.
+- Membership check / cold-start logic unchanged (GuildStore + cached guild id from invites API).
