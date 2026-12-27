@@ -85,6 +85,7 @@ export function installLegacyNativeModuleProxy() {
     const target = current ?? {};
     const proxy = new Proxy(target, {
         get(obj, prop) {
+            if (prop === SHIM_FLAG) return true;
             let value: any;
             try {
                 value = Reflect.get(obj, prop);
