@@ -1,6 +1,8 @@
 import patchErrorBoundary from "@core/debug/patches/patchErrorBoundary";
 import initFixes from "@core/fixes";
 import { initFetchI18nStrings } from "@core/i18n";
+import { initManagerBridge } from "@core/manager/bridge";
+import { scheduleSupportPrompt } from "@core/supportServer";
 import initSettings from "@core/ui/settings";
 import { initVendettaObject } from "@core/vendetta/api";
 import { VdPluginManager } from "@core/vendetta/plugins";
@@ -60,12 +62,21 @@ export default async () => {
     window.bunny = lib;
 
     // Once done, load Vendetta plugins
-    VdPluginManager.initPlugins()
+    const vendettaReady = VdPluginManager.initPlugins()
         .then(u => lib.unload.push(u))
         .catch(() => alert("Failed to initialize Vendetta plugins"));
 
     // And then, load Pikacord plugins
-    initPlugins();
+    const bunnyReady = initPlugins();
+
+    // PikacordManager bridge: applies queued plugin/settings changes, then keeps state in sync.
+    Promise.allSettled([vendettaReady, bunnyReady])
+        .then(() => initManagerBridge())
+        .then(u => u && lib.unload.push(u))
+        .catch(e => bootLog("Pikacord: manager bridge failed:", e instanceof Error ? e.stack : e));
+
+    // Ask to join the support server on every cold start until the user is in it.
+    scheduleSupportPrompt();
 
     // Update the fonts
     updateFonts();

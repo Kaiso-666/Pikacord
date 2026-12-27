@@ -10,3 +10,5 @@ export const VD_PROXY_PREFIX = "https://vd-plugins.github.io/proxy";
 export const VD_DISCORD_SERVER_ID = "1015931589865246730";
 export const VD_PLUGINS_CHANNEL_ID = "1091880384561684561";
 export const VD_THEMES_CHANNEL_ID = "1091880434939482202";
+export const SUPPORT_INVITE = "https://discord.gg/JbJjgkMjEF";
+export const SUPPORT_INVITE_CODE = "JbJjgkMjEF";
