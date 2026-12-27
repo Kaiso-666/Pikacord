@@ -3,12 +3,28 @@ import { _colorRef } from "@lib/addons/themes/colors/updater";
 import { after } from "@lib/api/patcher";
 import { useObservable } from "@lib/api/storage";
 import { findInReactTree } from "@lib/utils";
-import { findByDisplayNameLazy } from "@metro";
+import { findByDisplayNameLazy, findByProps } from "@metro";
 import chroma from "chroma-js";
 import { ImageBackground, StyleSheet } from "react-native";
 import { logger } from "@lib/utils/logger";
 
 const MessagesModule = findByDisplayNameLazy("MessagesConnected", false);
+const tokenReference = findByProps("SemanticColor");
+
+// The chat node's own backgroundColor comes from a Discord surface token whose value is
+// opaque after legacy mapping; resolve the real chat surface token through our resolver
+// so translucent theme colors (e.g. ClearVision's CHAT_BACKGROUND #00000099) dim the image.
+function resolveChatSurfaceColor(fallback: string): string {
+    try {
+        const token = tokenReference?.default?.colors?.BACKGROUND_BASE_LOWER;
+        const resolver = tokenReference?.default?.meta ?? tokenReference?.default?.internal;
+        if (token && typeof resolver?.resolveSemanticColor === "function") {
+            const color = resolver.resolveSemanticColor(_colorRef.key, token);
+            if (typeof color === "string") return color;
+        }
+    } catch { /* fall back to the node's own color */ }
+    return fallback;
+}
 
 function ThemeBackground({ children }: { children: React.ReactNode; }) {
     useObservable([colorsPref]);
@@ -42,7 +58,7 @@ export default function patchChatBackground() {
 
             if (messagesComponent) {
                 const flattened = StyleSheet.flatten(messagesComponent.props.style);
-                const base = flattened.backgroundColor || "black";
+                const base = resolveChatSurfaceColor(flattened.backgroundColor || "black");
                 const baseAlpha = chroma(base).alpha();
                 const imageOpacity = _colorRef.current.background?.opacity ?? 1;
                 // Themes like ClearVision tint the chat with a translucent token

@@ -283,3 +283,7 @@ NEXT: collect 3 NVIDIA subagent outputs (manager scaffold, loader design, bundle
 
 ## 2026-12-27 — keep theme chat-background translucency over chat background image
 - background.tsx forced HACK_fixModalInteraction node backgroundColor alpha to `1 - background.opacity` (0 when theme has no background.alpha), which stripped ClearVision's translucent CHAT_BACKGROUND (#00000099) and left the bg image undimmed. Now if the resolved base color already has alpha < 1 (like ClearVision's #00000099), keep it (combined with background.opacity as `1 - (1 - baseAlpha) * opacity`) so the image shows through dimmed by the theme's own translucent chat color; opaque base colors keep the old `1 - opacity` behavior.
+
+## 2026-12-27 — chat bg dim overlay (HACK node color came from opaque surface token)
+- Live diagnostic: even with 7a21a57, HACK_fixModalInteraction node's flattened backgroundColor was resolved to #061428 (ClearVision navy from some opaque surface token, not BACKGROUND_BASE_LOWER). So the baseAlpha<1 branch never fired and overlay alpha stayed 0 -> image too bright.
+- Fix: background.tsx resolves the real chat surface token (tokenReference.default.colors.BACKGROUND_BASE_LOWER) through our resolver using _colorRef.key (verified live: returns #00000099 for ClearVision) and uses it as the overlay base; opaque colors still fall back to 1 - image opacity.
