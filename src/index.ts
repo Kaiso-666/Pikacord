@@ -9,6 +9,7 @@ import { VdPluginManager } from "@core/vendetta/plugins";
 import { updateFonts } from "@lib/addons/fonts";
 import { initPlugins, updatePlugins } from "@lib/addons/plugins";
 import { initThemes } from "@lib/addons/themes";
+import { initTranslate } from "@lib/addons/translate";
 import { patchCommands } from "@lib/api/commands";
 import { patchLogHook } from "@lib/api/debug";
 import { injectFluxInterceptor } from "@lib/api/flux";
@@ -22,6 +23,7 @@ import * as lib from "./lib";
 
 const initSteps: Array<[string, () => unknown]> = [
     ["themes", initThemes],
+    ["translate", initTranslate],
     ["flux", injectFluxInterceptor],
     ["settings patches", patchSettings],
     ["log hook", patchLogHook],

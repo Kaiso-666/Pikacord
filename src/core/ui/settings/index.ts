@@ -34,6 +34,12 @@ export default function initSettings() {
                 usePredicate: () => isThemeSupported()
             },
             {
+                key: "BUNNY_TRANSLATE",
+                title: () => Strings.BUNNY_TRANSLATE,
+                icon: findAssetId("GlobeEarthIcon"),
+                render: () => import("@core/ui/settings/pages/Translate")
+            },
+            {
                 key: "BUNNY_FONTS",
                 title: () => Strings.FONTS,
                 icon: findAssetId("ic_add_text"),
