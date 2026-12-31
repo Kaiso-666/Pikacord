@@ -1,0 +1,34 @@
+name: Inspect Discord bundle strings
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - run: |
+          set -euo pipefail
+          mkdir -p work && cd work
+          curl -fsSL --retry 3 --max-time 600 -o base.apk "https://tracker.vendetta.rocks/tracker/download/358015/base"
+          ls -l base.apk
+          sha256sum base.apk
+          unzip -o -q base.apk "assets/index.android.bundle"
+          ls -l assets/index.android.bundle
+          head -c 16 assets/index.android.bundle | xxd
+          strings -n 5 assets/index.android.bundle > all.txt
+          wc -l all.txt
+          echo "==== components_native paths"
+          grep -E "components_native/[A-Za-z0-9_/.-]+" all.txt | sort -u | head -80
+          echo "==== message-ish identifiers"
+          grep -E "(^|[^A-Za-z])(ChatMessage|MessageContent|MessageItem|MessageHeader|MessageFooter|MessageAccessor|CozyMessage|MessageActions|MessageContextMenu|MessageRow|message_reference|referenced_message|messageReference)([^A-Za-z]|$)" all.txt | sort -u | head -120
+          echo "==== translate mentions"
+          grep -i -E "translat" all.txt | sort -u | head -80
+          echo "==== send/edit message props"
+          grep -E "^[A-Za-z_$]*(sendMessage|editMessage|sendBotMessage|receiveMessage|fetchMessages|getMessages)[A-Za-z_$]*$" all.txt | sort -u | head -40
+          echo "==== Message* function names (sample)"
+          grep -E "^[A-Z][A-Za-z0-9_]{2,40}$" all.txt | grep -i "message" | sort -u | head -120
