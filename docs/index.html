@@ -4,7 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Pikacord — Discord mod for Android, no root</title>
-  <meta name="description" content="Pikacord is a community mod for Discord on Android. Install with one APK, keep your plugins, skip root. Open source, BSD-3-Clause.">
+  <meta name="description" content="Pikacord is a community mod for Discord on Android. Install with one APK, keep your plugins, use built-in themes, translation and fonts. No root. Open source, BSD-3-Clause.">
+  <meta name="keywords" content="Pikacord, Discord Android mod, Vendetta plugins, Bunny plugins, Discord themes, Discord translator, non-root">
   <meta name="theme-color" content="#ffd60a">
   <link rel="icon" type="image/png" href="assets/icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -24,6 +25,7 @@
       <nav class="nav" aria-label="Main">
         <a href="#install">Install</a>
         <a href="#plugins">Plugins</a>
+        <a href="#builtin">Built-in</a>
         <a href="#loaders">Loaders</a>
         <a href="#faq">FAQ</a>
         <a href="https://discord.gg/JbJjgkMjEF" rel="noopener">Support</a>
@@ -103,6 +105,52 @@
       </article>
     </section>
 
+    <section class="section wrap" id="builtin">
+      <div class="section-head">
+        <h2>Built in, no plugin needed</h2>
+        <p>Pikacord ships its own features under <strong>Settings → Pikacord</strong>, alongside the plugin ecosystem. Nothing extra to install.</p>
+      </div>
+      <div class="plugin-grid">
+        <article class="pcard">
+          <h3>Themes</h3>
+          <p>Install Vendetta/Bunny theme JSONs from a URL or the theme browser. Pikacord maps the older theme color tokens onto Discord 358's renamed palette, so classic themes like ClearVision still color the whole app.</p>
+          <ul class="ticks">
+            <li>Theme browser with URL installs</li>
+            <li>Theme background image behind chat</li>
+            <li>Legacy semantic color token mapping for current Discord</li>
+          </ul>
+        </article>
+        <article class="pcard">
+          <h3>Translucent UI</h3>
+          <p>A toggle in Themes → Options that floats the theme background behind blurred, see-through panels across the app — with live sliders before you commit.</p>
+          <ul class="ticks">
+            <li>Translucent UI on/off toggle</li>
+            <li>Translucency slider (0–100%)</li>
+            <li>Blur radius slider (0–25)</li>
+          </ul>
+        </article>
+        <article class="pcard">
+          <h3>Translation</h3>
+          <p>A built-in translator with a configurable <strong>Default Language</strong>. Long-press a message and tap <strong>Translate</strong> to show the translation as italic subtext right under the original, then <strong>Show original</strong> to toggle back. When you reply, your reply is automatically translated from your Default Language into the language of the message you replied to.</p>
+          <ul class="ticks">
+            <li>47 languages in the Default Language picker</li>
+            <li>Toggle reply auto-translation and language labels</li>
+            <li>Mentions, emoji, links and code stay intact; no account or API key</li>
+          </ul>
+        </article>
+        <article class="pcard">
+          <h3>Fonts</h3>
+          <p>Bundle custom fonts from font files or extract the ones a theme ships, then switch between them from the Pikacord settings page.</p>
+          <ul class="ticks">
+            <li>Extract fonts from themes</li>
+            <li>Per-font preview and management</li>
+            <li>Applies to Discord's own text styles</li>
+          </ul>
+        </article>
+      </div>
+      <p class="callout"><strong>Where things live:</strong> Settings → Pikacord → <strong>Themes</strong> (themes + Translucent UI), <strong>Translation</strong> (Default Language, reply translation, language label), <strong>Fonts</strong>, and <strong>Plugins</strong>. Built-in features are part of the Pikacord bundle itself — no plugin install required.</p>
+    </section>
+
     <section class="section wrap" id="install">
       <div class="section-head">
         <h2>Install in five steps</h2>
@@ -140,8 +188,8 @@
         <div class="step">
           <span class="num">5</span>
           <div>
-            <h3>Open and add plugins</h3>
-            <p>Launch Discord, sign in, then go to <strong>Settings → Pikacord → Plugins</strong> and tap <strong>+</strong> to install a plugin from a URL.</p>
+            <h3>Open and make it yours</h3>
+            <p>Launch Discord and sign in. Go to <strong>Settings → Pikacord</strong> to pick a theme, enable Translucent UI, set your Default Language for translation and fonts — or open <strong>Plugins</strong> and tap <strong>+</strong> to install a plugin from a URL.</p>
           </div>
         </div>
       </div>
@@ -226,6 +274,14 @@
         <details>
           <summary>Is Pikacord affiliated with Discord, Bunny or Nintendo?</summary>
           <p>No. Pikacord is not affiliated with or endorsed by Discord, Pyoncord/the Bunny team, or Nintendo / The Pokémon Company. The Pikacord icon is an original rabbit-with-a-bolt mascot.</p>
+        </details>
+        <details>
+          <summary>Are themes, Translucent UI and translation plugins?</summary>
+          <p>No — they are built into Pikacord. Themes and Translucent UI live under <strong>Settings → Pikacord → Themes → Options</strong>, and translation lives under <strong>Settings → Pikacord → Translation</strong>. Themes still use the standard Vendetta/Bunny theme JSON format, and Pikacord maps legacy theme color tokens onto Discord 358's renamed palette so older themes keep working.</p>
+        </details>
+        <details>
+          <summary>How does the built-in translation work?</summary>
+          <p>Long-press a text message and tap <strong>Translate</strong>; the translation appears as italic subtext under the original, and <strong>Show original</strong> toggles it off. When you reply to a message, your reply is translated from your Default Language into the language of the message you replied to. Translation uses Google Translate's public endpoint over HTTPS (message text is sent there to be translated; no Pikacord account, API key or stored history). You can turn the whole feature, reply translation and the language label off in Settings → Pikacord → Translation.</p>
         </details>
         <details>
           <summary>Where can I get help?</summary>
