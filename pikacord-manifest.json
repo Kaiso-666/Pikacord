@@ -1,0 +1,54 @@
+{
+  "schema": 1,
+  "generatedAt": "2027-01-01T16:56:19.570Z",
+  "discord": {
+    "version": "358.15",
+    "versionCode": 358015,
+    "tracker": "https://tracker.vendetta.rocks",
+    "path": "tracker/download/358015",
+    "parts": {
+      "base": {
+        "size": 71743477,
+        "sha256": "b2781a5b76f859be190d09d321a03b299afd83bb25ad051274fd01ff45a76348"
+      },
+      "config.en": {
+        "size": 45465,
+        "sha256": "4f842c47e293bcb22fe336c5a6591a334a0dfbcdc1a8083ffcd7624b9a3f6323"
+      },
+      "config.xxhdpi": {
+        "size": 6551226,
+        "sha256": "c2a9c06091a48812ff2d1402b977da9513fdd15eb319372abc6d054595e8712a"
+      },
+      "config.arm64_v8a": {
+        "size": 157056921,
+        "sha256": "cc92740f3e2d895f6d296e88b302ebf7d3076a7328e2c1e1e6e846551f496360"
+      },
+      "config.armeabi_v7a": {
+        "size": 116379637,
+        "sha256": "6cc6e016b7cb0c6a29eafe2875228e7f39d8d8e9e03bcec74c95e16b615bf48b"
+      },
+      "config.x86": {
+        "size": 61361579,
+        "sha256": "593ad1adee4aaecb1e1a69ba0a910f54c029341a542dbf918e180e663f882417"
+      },
+      "config.x86_64": {
+        "size": 190848783,
+        "sha256": "a59cba719d39994e25f2bdefee2cdcee90a4effedd87ea7fce2c278a314640e0"
+      }
+    }
+  },
+  "bundle": {
+    "js": {
+      "url": "https://raw.githubusercontent.com/Kaiso-666/Pikacord/builds/pikacord.js",
+      "size": 542270,
+      "sha256": "0cc4a143b88f507d745ac1b6c1354950fe4b46aa745865de1170484b5485988b"
+    },
+    "hbc": {
+      "url": "https://raw.githubusercontent.com/Kaiso-666/Pikacord/builds/pikacord.hbc",
+      "size": 605724,
+      "sha256": "9e8f3331d4a9396d9afd63648828717f06bebd5d0b617e38c7a1c201db5915a7",
+      "hermesBytecodeVersion": 98
+    },
+    "assetUrl": "assets://pikacord.hbc"
+  }
+}
